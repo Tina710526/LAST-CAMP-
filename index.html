@@ -640,50 +640,64 @@ let activePanel = false;
 let lastTime = 0;
 let toastTimeout = null;
 
-addEventListener("keydown", e => {
-  const key = e.key.toLowerCase();
 
-  if ([
-    "arrowup", "arrowdown", "arrowleft", "arrowright",
-    " ", "shift"
-  ].includes(key)) e.preventDefault();
+// ==========================================
+// 鍵盤與手機控制｜P1 修正版
+// ==========================================
 
-  keys[key] = true;
+window.addEventListener("keydown", e => {
+    const key = e.key.toLowerCase();
 
-  if (!started || ended) return;
+    if ([
+        "arrowup", "arrowdown", "arrowleft", "arrowright",
+        " ", "shift"
+    ].includes(key)) {
+        e.preventDefault();
+    }
 
-  if (key === "e") interact();
-  if (key === "j") attack();
-  if (key === " ") dodge();
+    keys[key] = true;
 
-  if (key >= "1" && key <= "4") {
-    selectTool(Number(key) - 1);
-  }
+    if (!p1GameStarted || p1GameEnded) return;
 
-  if (key === "i") openInventory();
-  if (key === "m") openMap();
-  if (key === "escape") closePanel();
+    // 面板開啟時，只允許關閉面板
+    if (activePanel) {
+        if (key === "escape") closePanel();
+        return;
+    }
+
+    if (key === "e") interact();
+    if (key === "j") attack();
+    if (key === " ") dodge();
+
+    if (key >= "1" && key <= "4") {
+        selectTool(Number(key) - 1);
+    }
+
+    if (key === "i") openInventory();
+    if (key === "m") openMap();
+    if (key === "escape") closePanel();
 });
 
-addEventListener("keyup", e => {
-  keys[e.key.toLowerCase()] = false;
+window.addEventListener("keyup", e => {
+    keys[e.key.toLowerCase()] = false;
 });
 
 // 手機方向控制
 document.querySelectorAll("[data-key]").forEach(button => {
-  const key = button.dataset.key;
+    const key = button.dataset.key;
 
-  button.addEventListener("pointerdown", e => {
-    e.preventDefault();
-    keys[key] = true;
-  });
-
-  ["pointerup", "pointerleave", "pointercancel"].forEach(event => {
-    button.addEventListener(event, () => {
-      keys[key] = false;
+    button.addEventListener("pointerdown", e => {
+        e.preventDefault();
+        keys[key] = true;
     });
-  });
+
+    ["pointerup", "pointerleave", "pointercancel"].forEach(event => {
+        button.addEventListener(event, () => {
+            keys[key] = false;
+        });
+    });
 });
+
 
 // ==========================================
 // 基礎工具函式
@@ -2119,49 +2133,49 @@ function harvestObject(obj) {
 // 互動系統
 // ==========================================
 
+
 function interact() {
-  if (!started || ended || activePanel) return;
+    if (!p1GameStarted || p1GameEnded || activePanel) return;
 
-  const obj = nearestObject(100);
+    const obj = nearestObject(110);
 
-  if (!obj) {
-    const enemy = nearestEnemy(80);
+    if (!obj) {
+        const enemy = nearestEnemy(80);
 
-    if (enemy) {
-      toast("附近有敵人，按 J 攻擊！");
-    } else {
-      toast("附近沒有可以互動的物件。");
+        if (enemy) {
+            toast("附近有敵人，按 J 攻擊！");
+        } else {
+            toast("附近沒有可以互動的物件。");
+        }
+        return;
     }
 
-    return;
-  }
+    if (obj.type === "npc") {
+        openNpc(obj);
+        return;
+    }
 
-  if (obj.type === "npc") {
-    openNpc(obj);
-    return;
-  }
+    if (obj.type === "summit") {
+        openSummit();
+        return;
+    }
 
-  if (obj.type === "summit") {
-    openSummit();
-    return;
-  }
+    if (obj.type === "water") {
+        S.items.water += obj.value;
+        obj.active = false;
+        addFloatingText(obj.x, obj.y - 30, "+淡水");
+        toast("💧 取得淡水！");
+        updateQuests();
+        renderUI();
+        return;
+    }
 
-  if (obj.type === "water") {
-    S.items.water += obj.value;
-    obj.active = false;
-    addFloatingText(obj.x, obj.y - 30, "+淡水");
-    toast("💧 取得淡水！");
-    updateQuests();
-    renderUI();
-    return;
-  }
+    if (obj.type === "chest") {
+        harvestObject(obj);
+        return;
+    }
 
-  if (obj.type === "chest") {
-    harvestObject(obj);
-    return;
-  }
-
-  startGather(obj);
+    startGather(obj);
 }
 
 // ==========================================
