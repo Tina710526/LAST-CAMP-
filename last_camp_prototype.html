@@ -1,11 +1,66 @@
 <!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LAST CAMP｜荒島七日生存計畫</title>
-<style>
+
+ <style>
 @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700;900&display=swap');
 :root{--ink:#29443b;--green:#4f806b;--cream:#fffdf2;--line:#d6e2d4;--soft:#edf3e9}*{box-sizing:border-box}body{margin:0;background:#e9f0e6;color:var(--ink);font-family:'Noto Sans TC',sans-serif}.top{height:64px;padding:0 24px;background:#fffdf2;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:5}.brand{font-weight:900;letter-spacing:.5px}.day{font-weight:900;background:#e7f0e4;border-radius:30px;padding:8px 14px}.layout{max-width:1320px;margin:18px auto;padding:0 18px;display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:16px}.gamebox,.side{background:var(--cream);border:1px solid var(--line);border-radius:20px;box-shadow:0 8px 24px #2c493514;overflow:hidden}.game-head{padding:13px 17px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line)}.location{font-weight:900}.hint{font-size:12px;color:#74877b}.canvas-wrap{background:#9ed0c2;position:relative;padding:10px}.canvas-wrap canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:12px;image-rendering:pixelated;outline:2px solid #d0ddce;box-shadow:inset 0 0 0 4px #ffffff55; image-rendering:pixelated}.prompt{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);background:#fffdf0ed;padding:8px 14px;border:1px solid #d8dfd1;border-radius:12px;font-size:13px;font-weight:900;white-space:nowrap;box-shadow:0 4px 12px #1c342322}.controls{padding:13px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.keyhelp{font-size:12px;color:#6c8075}.actions{display:flex;gap:8px;flex-wrap:wrap}.btn{border:0;border-radius:12px;background:var(--green);color:white;font-weight:900;padding:10px 14px;cursor:pointer;box-shadow:0 3px 0 #315c4b}.btn.secondary{background:#e8f0e5;color:var(--ink);box-shadow:0 3px 0 #d1ddce}.btn:disabled{opacity:.4;cursor:not-allowed}.side{padding:15px;display:flex;flex-direction:column;gap:13px}.side h3{font-size:15px;margin:0 0 8px}.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}.stat{background:#eff4eb;border:1px solid #dbe5d7;border-radius:12px;padding:9px}.stat label{font-size:11px;color:#718478}.stat b{display:block;font-size:18px}.bar{height:6px;border-radius:8px;background:#d9e3d7;margin-top:5px;overflow:hidden}.bar i{height:100%;display:block;background:#568b70}.quest{background:#f1f5eb;border:1px solid #dce6d9;border-radius:14px;padding:12px;font-size:13px;line-height:1.9}.log{font-size:12px;color:#718277;line-height:1.8;max-height:125px;overflow:auto}.toolgrid{display:grid;grid-template-columns:1fr 1fr;gap:7px}.toolgrid button{border:1px solid var(--line);background:#f5f7ef;color:var(--ink);border-radius:12px;padding:10px 5px;font-weight:900;cursor:pointer}.toolgrid button span{display:block;font-size:20px;margin-bottom:3px}.toast{position:fixed;top:78px;left:50%;transform:translate(-50%,-15px);opacity:0;pointer-events:none;background:#29443b;color:white;border-radius:12px;padding:11px 17px;z-index:20;transition:.2s;box-shadow:0 6px 20px #0002}.toast.show{opacity:1;transform:translate(-50%,0)}.overlay{position:fixed;inset:0;background:#20372dcc;display:none;align-items:center;justify-content:center;padding:18px;z-index:15}.overlay.open{display:flex}.modal{background:var(--cream);border:2px solid #fff;border-radius:22px;padding:24px;width:min(560px,100%);max-height:85vh;overflow:auto;box-shadow:0 20px 60px #0004}.modal h2{margin:0 0 8px}.modal p{color:#718277;line-height:1.7}.choices{display:grid;gap:8px;margin:15px 0}.choice{border:1px solid var(--line);background:#f0f5ec;border-radius:13px;padding:12px;text-align:left;color:var(--ink);font-weight:700;cursor:pointer}.choice:hover{background:#e3efdf}.itemgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.item{background:#eff4eb;border-radius:12px;padding:10px;text-align:center;font-size:12px}.item b{display:block;font-size:17px}.start{position:fixed;inset:0;background:linear-gradient(#8bbdb2aa,#e5d5a6dd),url('') ;z-index:30;display:flex;align-items:center;justify-content:center;padding:20px}.startcard{max-width:720px;width:100%;background:#fffdf0ed;border:3px solid white;border-radius:28px;padding:clamp(22px,5vw,48px);box-shadow:0 20px 70px #27463844;text-align:center}.startart{font-size:clamp(55px,10vw,100px);margin:10px}.start h1{font-size:clamp(34px,7vw,58px);line-height:1.15;margin:10px}.start p{color:#667e70;line-height:1.8}.start input{padding:12px;border:1px solid var(--line);border-radius:12px;font:inherit;width:min(260px,100%);margin:10px}.skillrow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:10px}.skillrow button{background:#eef4e9;color:var(--ink);border:1px solid var(--line);padding:10px;border-radius:12px;cursor:pointer}.skillrow button.selected{background:#d9ead7;border:2px solid var(--green)}.npcface{font-size:54px;text-align:center;background:#e6f0e5;border-radius:16px;padding:12px}.dialogue{background:#f0f5ec;border-radius:14px;padding:14px;line-height:1.9;min-height:80px}.small{font-size:12px;color:#75877c}.hidden{display:none!important}@media(max-width:900px){.layout{grid-template-columns:1fr}.side{display:grid;grid-template-columns:1fr 1fr}.side .wide{grid-column:1/-1}}@media(max-width:560px){.layout{padding:0 8px;margin:8px auto}.side{display:flex}.top{padding:0 12px}.controls{align-items:flex-start}.keyhelp{width:100%}.prompt{font-size:11px;max-width:90%;overflow:hidden}}
-</style></head><body>
+.minimap{
+  position:absolute;
+  top:20px;
+  right:20px;
+  width:180px;
+  padding:7px;
+  border:2px solid #fffdf2;
+  border-radius:12px;
+  background:#29443bdd;
+  box-shadow:0 4px 12px #0003;
+  z-index:2;
+}
+.minimap canvas{
+  width:100%;
+  display:block;
+  aspect-ratio:16/9;
+  image-rendering:pixelated;
+  outline:none;
+  box-shadow:none;
+}
+.minimap-label{
+  color:#fffdf2;
+  font-size:10px;
+  text-align:center;
+  padding-top:4px;
+}
+
+ </style></head><body>
 <header class="top"><div class="brand">🏝️ LAST CAMP <span class="small">｜荒島七日生存計畫</span></div><div class="day" id="day">DAY 1 / 7</div></header>
-<div class="layout"><main class="gamebox"><div class="game-head"><div><div class="location" id="locname">海灘營地</div><div class="hint" id="weather">☀️ 晴朗微風・安全區域</div></div><div class="small" id="coords">探索中</div></div><div class="canvas-wrap"><canvas id="world" width="960" height="540"></canvas><div class="prompt" id="prompt">方向鍵 / WASD 移動　・　E 互動</div></div><div class="controls"><div class="keyhelp">⌨️ 移動：W A S D / 方向鍵　　採集／互動：E　　背包：I</div><div class="actions"><button class="btn secondary" onclick="openPanel('inventory')">🎒 背包</button><button class="btn secondary" onclick="openPanel('craft')">🛠️ 製作</button><button class="btn secondary" onclick="openPanel('journal')">📖 日誌</button><button class="btn" onclick="sleepDay()">🌙 在營地過夜</button></div></div></main>
+<div class="layout"><main class="gamebox"><div class="game-head"><div><div class="location" id="locname">海灘營地</div><div class="hint" id="weather">☀️ 晴朗微風・安全區域</div></div><div class="small" id="coords">探索中</div></div>
+ 
+
+<div class="canvas-wrap">
+  <canvas id="world" width="960" height="540"></canvas>
+
+  <div class="minimap">
+    <canvas id="minimap" width="240" height="135"></canvas>
+    <div class="minimap-label">🧭 ISLAND EXPLORATION</div>
+  </div>
+
+  <div class="prompt" id="prompt">
+    方向鍵 / WASD 移動　・　E 互動
+  </div>
+</div>
+
+  <canvas id="world" width="960" height="540"></canvas>
+
+  <div class="minimap">
+    <canvas id="minimap" width="240" height="135"></canvas>
+    <div class="minimap-label">🧭 ISLAND EXPLORATION</div>
+  </div>
+
+  <div class="prompt" id="prompt">
+    方向鍵 / WASD 移動　・　E 互動
+  </div>
+</div>
+<div class="controls"><div class="keyhelp">⌨️ 移動：W A S D / 方向鍵　　採集／互動：E　　背包：I</div><div class="actions"><button class="btn secondary" onclick="openPanel('inventory')">🎒 背包</button><button class="btn secondary" onclick="openPanel('craft')">🛠️ 製作</button><button class="btn secondary" onclick="openPanel('journal')">📖 日誌</button><button class="btn" onclick="sleepDay()">🌙 在營地過夜</button></div></div></main>
 <aside class="side"><section class="wide"><h3>🌿 生存狀態</h3><div class="stats" id="stats"></div></section><section class="wide"><h3>📜 七日生存目標</h3><div class="quest" id="quest"></div></section><section><h3>🎒 隨身物資</h3><div class="itemgrid" id="quickitems"></div></section><section><h3>🧭 行動</h3><div class="toolgrid"><button onclick="openPanel('npc')"><span>🧑‍🌾</span>找居民</button><button onclick="openPanel('map')"><span>🗺️</span>島嶼地圖</button><button onclick="eatOrDrink('food')"><span>🍎</span>吃食物</button><button onclick="eatOrDrink('water')"><span>💧</span>喝清水</button></div></section><section class="wide"><h3>📜 生存紀錄</h3><div class="log" id="log">你在海灘醒來了……</div></section></aside></div>
 <div class="toast" id="toast"></div>
 <div class="overlay" id="panel"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 id="paneltitle">背包</h2><button class="btn secondary" onclick="closePanel()">✕ 關閉</button></div><div id="panelbody"></div></div></div>
@@ -17,6 +72,63 @@ function sprite(sx,sy,sw,sh,x,y,w,h){if(islandArt.complete&&islandArt.naturalWid
 const S={day:1,hp:100,hunger:92,thirst:92,stamina:100,name:'旅人',skill:'採集達人',x:480,y:300,scene:'beach',items:{wood:0,stone:0,food:2,water:1,herb:0,vine:0,axe:0,shelter:0,signal:0},flags:{lake:false,peak:false},history:['你在海灘醒來了。遠處似乎有一座森林。']};
 const itemNames={wood:'木材',stone:'石頭',food:'野果',water:'清水',herb:'草藥',vine:'藤蔓',axe:'石斧',shelter:'避雨棚',signal:'求救訊號'};const itemIcons={wood:'🪵',stone:'🪨',food:'🍎',water:'💧',herb:'🌿',vine:'🪢',axe:'🪓',shelter:'⛺',signal:'🔥'};
 const scenes={beach:{name:'海灘營地',weather:'☀️ 晴朗微風・安全區域',ground:'#d8c28c',objects:[['漂流木',160,230,'🪵','wood',2],['野果叢',760,340,'🍓','food',2],['石塊',340,410,'🪨','stone',1],['艾倫',600,220,'🧑🏻‍🌾','npc',0],['森林入口',900,260,'🌲','portal','forest']]},forest:{name:'靜謐森林',weather:'🌳 樹蔭濃密・小心迷路',ground:'#79a875',objects:[['粗木',230,300,'🪵','wood',3],['藤蔓',500,410,'🪢','vine',2],['藥草',740,260,'🌿','herb',2],['米雅',400,190,'👩🏻‍🌾','npc',0],['淡水湖入口',900,280,'💧','portal','lake'],['海灘小徑',40,280,'🏖️','portal','beach'],['洞窟入口',500,80,'🕳️','portal','cave']]},lake:{name:'月光淡水湖',weather:'💧 水源充足・可補充清水',ground:'#8dbb9a',objects:[['清水',470,290,'💧','water',3],['湖畔野果',690,390,'🍎','food',1],['藥草',260,390,'🌿','herb',2],['森林小徑',45,280,'🌲','portal','forest']]},cave:{name:'潮濕洞窟',weather:'🪨 光線昏暗・注意安全',ground:'#858b7b',objects:[['石礦',400,300,'🪨','stone',3],['洞窟藥草',650,390,'🌿','herb',1],['舊營地通道',900,280,'🏚️','portal','ruins'],['森林出口',40,280,'🌲','portal','forest']]},ruins:{name:'廢棄營地',weather:'🏚️ 有人曾在這裡生活',ground:'#a49a78',objects:[['遺留木材',270,340,'🪵','wood',2],['工具箱',550,300,'🧰','stone',1],['羅伊',690,210,'🧔🏻‍♂️','npc',0],['山徑',900,280,'⛰️','portal','mountain'],['洞窟通道',40,280,'🪨','portal','cave']]},mountain:{name:'求救訊號山頂',weather:'⛰️ 視野遼闊・最後的希望',ground:'#9a9b82',objects:[['訊號高台',500,260,'🔥','summit',0],['神祕女子',700,350,'🧝🏻‍♀️','npc',0],['廢棄營地',40,280,'🏚️','portal','ruins']]}};
+
+let transitionLock = 0;
+
+const regionSpawns = {
+  "beach-forest": {x:130,y:280},
+  "forest-beach": {x:780,y:280},
+
+  "forest-lake": {x:130,y:280},
+  "lake-forest": {x:780,y:280},
+
+  "forest-cave": {x:500,y:160},
+  "cave-forest": {x:500,y:160},
+
+  "cave-ruins": {x:130,y:280},
+  "ruins-cave": {x:780,y:280},
+
+  "ruins-mountain": {x:130,y:280},
+  "mountain-ruins": {x:780,y:280}
+};
+
+function enterRegion(target) {
+  const oldScene = S.scene;
+  const spawn = regionSpawns[oldScene+"-"+target];
+
+  if (!spawn) return;
+
+  S.scene = target;
+  S.x = spawn.x;
+  S.y = spawn.y;
+
+  transitionLock = 45;
+
+  if (!S.explored) S.explored = ["beach"];
+  if (!S.explored.includes(target)) {
+    S.explored.push(target);
+  }
+
+
+  renderUI();
+  toast("探索新區域："+scenes[target].name);
+}
+
+function checkRegionTransition() {
+  if (transitionLock > 0) return;
+
+  const exits = objects[S.scene] || [];
+
+  for (const o of exits) {
+    if (!o.active || o.type !== "portal") continue;
+
+    if (Math.hypot(o.x-S.x,o.y-S.y)<38) {
+      enterRegion(o.value);
+      return;
+    }
+  }
+}
+
 let objects={};function resetObjects(){objects={};for(const [scene,data] of Object.entries(scenes))objects[scene]=data.objects.map((o,i)=>({id:scene+i,name:o[0],x:o[1],y:o[2],emoji:o[3],type:o[4],value:o[5],active:true}));}resetObjects();
 islandArt.onload=()=>{if(started)draw();};
 function begin(){S.name=document.getElementById('playername').value.trim()||'旅人';S.skill=chosenSkill;started=true;document.getElementById('start').classList.add('hidden');say('你醒在一座陌生島嶼。先收集一些木材，再找找淡水吧。');renderUI();requestAnimationFrame(loop)}
@@ -115,7 +227,92 @@ function draw(){
  for(const o of objects[S.scene])if(o.active)drawObject(o);
  drawParticles(1);
  drawPlayer();
+ drawMinimap();
 }
+ 
+function drawMinimap() {
+  const map = document.getElementById("minimap");
+  if (!map) return;
+
+  const m = map.getContext("2d");
+
+  // 對應遊戲中實際存在的六個場景
+  const regions = {
+    beach:    [42, 103],
+    forest:   [105, 65],
+    lake:     [195, 48],
+    cave:     [190, 105],
+    ruins:    [120, 112],
+    mountain: [65, 20]
+  };
+
+  const names = {
+    beach: "灘",
+    forest: "林",
+    lake: "湖",
+    cave: "洞",
+    ruins: "遺",
+    mountain: "山"
+  };
+
+  const links = [
+    ["beach", "forest"],
+    ["forest", "lake"],
+    ["forest", "cave"],
+    ["cave", "ruins"],
+    ["ruins", "mountain"]
+  ];
+
+  const explored = S.explored || ["beach"];
+
+  m.clearRect(0, 0, 240, 135);
+  m.fillStyle = "#29443b";
+  m.fillRect(0, 0, 240, 135);
+
+  // 區域連接路線
+  m.strokeStyle = "#a9c5a5";
+  m.lineWidth = 4;
+
+  links.forEach(([a, b]) => {
+    const p = regions[a];
+    const q = regions[b];
+
+    m.beginPath();
+    m.moveTo(p[0], p[1]);
+    m.lineTo(q[0], q[1]);
+    m.stroke();
+  });
+
+  // 未探索區域會以問號顯示
+  Object.entries(regions).forEach(([id, p]) => {
+    const known = explored.includes(id);
+
+    m.fillStyle = known ? "#c5dfaa" : "#53645b";
+    m.beginPath();
+    m.arc(p[0], p[1], 11, 0, Math.PI * 2);
+    m.fill();
+
+    m.fillStyle = known ? "#29443b" : "#a3afa4";
+    m.font = "bold 10px sans-serif";
+    m.textAlign = "center";
+    m.fillText(known ? names[id] : "?", p[0], p[1] + 3);
+  });
+
+  // 玩家目前所在位置
+  const p = regions[S.scene];
+
+  if (p) {
+    m.fillStyle = "#ffdf72";
+    m.beginPath();
+    m.arc(p[0], p[1], 5, 0, Math.PI * 2);
+    m.fill();
+
+    m.strokeStyle = "#fff";
+    m.lineWidth = 2;
+    m.stroke();
+  }
+}
+
 function drawTree(x,y,scale=1){
  const type=Math.round(x+y)%3;
  ctx.save();
@@ -154,9 +351,22 @@ function nearest(){let best=null,d=999;for(const o of objects[S.scene]){if(!o.ac
 function interact(){
  if(!started||ended||playerAction)return;
  let o=nearest();if(!o){toast('附近沒有可以互動的東西，再靠近一點看看。');return}
- if(o.type==='portal'){S.scene=o.value;S.x=o.value==='beach'?90:100;S.y=280;if(o.value==='mountain')S.flags.peak=true;say(`你沿著小徑來到${scenes[S.scene].name}。`);return}
- if(o.type==='npc'){openNpc(o.name);return}
- if(o.type==='summit'){if(S.items.signal>0){finish(true)}else toast('這裡可以架設求救訊號，但你還需要先製作求救架。');return}
+ if(o.type==='portal'){
+  toast('沿著小徑繼續前進，就能進入下一個區域！');
+  return;
+}
+if (o.type === "summit") {
+  S.flags.peak = true;
+  renderUI();
+
+  if (S.items.signal > 0) {
+    finish(true);
+  } else {
+    toast("你已經抵達山頂！準備好求救訊號架就能呼叫救援。");
+  }
+
+  return;
+}
  if(S.stamina<5){toast('體力不足，先休息或補充食物吧！');return}
  playerAction={type:'harvest',id:o.id,elapsed:0,duration:27,frame:1};
  const faceX=o.x-S.x,faceY=o.y-S.y;
@@ -177,6 +387,10 @@ function loop(t){
     if(!blockedAt(nx,S.y))S.x=nx;if(!blockedAt(S.x,ny))S.y=ny;
     if(Math.abs(dx)>Math.abs(dy))playerDir=dx<0?1:2;else if(Math.abs(dy)>0)playerDir=dy<0?3:0;
     walkClock+=dt;if(walkClock>7){playerFrame=(playerFrame+1)%4;walkClock=0;}
+    checkRegionTransition();
+    if (transitionLock > 0) {
+     transitionLock--;
+}
    }else{playerFrame=0;walkClock=0;}
   }
   const o=nearest();document.getElementById('prompt').textContent=playerAction?'🪓 正在採集…':(o?`按 E 互動：${o.name}`:'WASD / 方向鍵移動・靠近物件按 E（樹木與石塊有碰撞）');
