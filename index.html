@@ -1656,6 +1656,22 @@ function updateDodge(dt) {
   }
 }
 
+
+function updateAttack(dt) {
+    if (S.attackTime <= 0) return;
+
+    S.attackTime -= dt;
+
+    if (S.attackTime <= 0) {
+        S.attackTime = 0;
+
+        if (S.action === "attack") {
+            S.action = "idle";
+        }
+    }
+}
+
+
 // ==========================================
 // 攻擊系統
 // ==========================================
@@ -1924,19 +1940,25 @@ function updateSurvival(dt) {
 // 整合更新
 // ==========================================
 
+
 function updateGame(dt) {
-  if (!started || ended) return;
+    if (!p1GameStarted || p1GameEnded) return;
 
-  updateMovement(dt);
-  updateDodge(dt);
-  updateAttack(dt);
-  updateEnemies(dt);
-  updateSurvival(dt);
-  updateEffects(dt);
+    updateMovement(dt);
+    updateDodge(dt);
 
-  updateCamera();
-  renderUI();
+    if (typeof updateAttack === "function") {
+        updateAttack(dt);
+    }
+
+    updateEnemies(dt);
+    updateSurvival(dt);
+    updateEffects(dt);
+
+    updateCamera();
+    renderUI();
 }
+
 
   
 // ==========================================
