@@ -69,7 +69,7 @@
 const canvas=document.getElementById('world'),ctx=canvas.getContext('2d');const W=960,H=540,T=48;ctx.imageSmoothingEnabled=false;const playerSheet=new Image();playerSheet.src='assets/player_spritesheet.png';
 const islandArt=new Image();islandArt.src='assets/island_tileset.png';
 function sprite(sx,sy,sw,sh,x,y,w,h){if(islandArt.complete&&islandArt.naturalWidth){ctx.imageSmoothingEnabled=false;ctx.drawImage(islandArt,sx,sy,sw,sh,x,y,w,h);}}let chosenSkill='採集達人',started=false,ended=false,activePanel='',lastTime=0,keys={},toastTimer,walkClock=0,isMoving=false,playerDir=0,playerFrame=0,playerAction=null,particles=[];
-const S={day:1,hp:100,hunger:92,thirst:92,stamina:100,name:'旅人',skill:'採集達人',x:480,y:300,scene:'beach',items:{wood:0,stone:0,food:2,water:1,herb:0,vine:0,axe:0,shelter:0,signal:0},flags:{lake:false,peak:false},history:['你在海灘醒來了。遠處似乎有一座森林。']};
+const S={day:1,hp:100,hunger:92,thirst:92,stamina:100,name:'旅人',skill:'採集達人',x:480,y:300,scene:'beach',explored: ["beach"],items:{wood:0,stone:0,food:2,water:1,herb:0,vine:0,axe:0,shelter:0,signal:0},flags:{lake:false,peak:false},history:['你在海灘醒來了。遠處似乎有一座森林。']};
 const itemNames={wood:'木材',stone:'石頭',food:'野果',water:'清水',herb:'草藥',vine:'藤蔓',axe:'石斧',shelter:'避雨棚',signal:'求救訊號'};const itemIcons={wood:'🪵',stone:'🪨',food:'🍎',water:'💧',herb:'🌿',vine:'🪢',axe:'🪓',shelter:'⛺',signal:'🔥'};
 const scenes={beach:{name:'海灘營地',weather:'☀️ 晴朗微風・安全區域',ground:'#d8c28c',objects:[['漂流木',160,230,'🪵','wood',2],['野果叢',760,340,'🍓','food',2],['石塊',340,410,'🪨','stone',1],['艾倫',600,220,'🧑🏻‍🌾','npc',0],['森林入口',900,260,'🌲','portal','forest']]},forest:{name:'靜謐森林',weather:'🌳 樹蔭濃密・小心迷路',ground:'#79a875',objects:[['粗木',230,300,'🪵','wood',3],['藤蔓',500,410,'🪢','vine',2],['藥草',740,260,'🌿','herb',2],['米雅',400,190,'👩🏻‍🌾','npc',0],['淡水湖入口',900,280,'💧','portal','lake'],['海灘小徑',40,280,'🏖️','portal','beach'],['洞窟入口',500,80,'🕳️','portal','cave']]},lake:{name:'月光淡水湖',weather:'💧 水源充足・可補充清水',ground:'#8dbb9a',objects:[['清水',470,290,'💧','water',3],['湖畔野果',690,390,'🍎','food',1],['藥草',260,390,'🌿','herb',2],['森林小徑',45,280,'🌲','portal','forest']]},cave:{name:'潮濕洞窟',weather:'🪨 光線昏暗・注意安全',ground:'#858b7b',objects:[['石礦',400,300,'🪨','stone',3],['洞窟藥草',650,390,'🌿','herb',1],['舊營地通道',900,280,'🏚️','portal','ruins'],['森林出口',40,280,'🌲','portal','forest']]},ruins:{name:'廢棄營地',weather:'🏚️ 有人曾在這裡生活',ground:'#a49a78',objects:[['遺留木材',270,340,'🪵','wood',2],['工具箱',550,300,'🧰','stone',1],['羅伊',690,210,'🧔🏻‍♂️','npc',0],['山徑',900,280,'⛰️','portal','mountain'],['洞窟通道',40,280,'🪨','portal','cave']]},mountain:{name:'求救訊號山頂',weather:'⛰️ 視野遼闊・最後的希望',ground:'#9a9b82',objects:[['訊號高台',500,260,'🔥','summit',0],['神祕女子',700,350,'🧝🏻‍♀️','npc',0],['廢棄營地',40,280,'🏚️','portal','ruins']]}};
 
@@ -99,6 +99,9 @@ function enterRegion(target) {
   if (!spawn) return;
 
   S.scene = target;
+ if (!S.explored.includes(target)) {
+  S.explored.push(target);
+}
   S.x = spawn.x;
   S.y = spawn.y;
 
@@ -173,7 +176,121 @@ function finishHarvest(){
  playerAction=null;spend(5);say(`你採集了${amount} 個${itemNames[o.type]}！`);
  if(S.scene==='lake'&&o.type==='water')S.flags.lake=true;
 }
-function draw(){
+ 
+function drawMinimap() {
+  const canvas = document.getElementById("minimap");
+  if (!canvas) return;
+
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width;
+  const H = canvas.height;
+
+  const nodes = {
+    beach:    { x: 32,  y: 76, name: "海灘" },
+    forest:   { x: 94,  y: 68, name: "森林" },
+    lake:     { x: 158, y: 28, name: "湖泊" },
+    cave:     { x: 94,  y: 116, name: "洞穴" },
+    ruins:    { x: 164, y: 91, name: "遺跡" },
+    mountain: { x: 218, y: 43, name: "山頂" }
+  };
+
+  const paths = [
+    ["beach", "forest"],
+    ["forest", "lake"],
+    ["forest", "cave"],
+    ["cave", "ruins"],
+    ["ruins", "mountain"]
+  ];
+
+  const explored = S.explored || ["beach"];
+
+  // 海島底色
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = "#173d45";
+  ctx.fillRect(0, 0, W, H);
+
+  // 水面裝飾
+  ctx.fillStyle = "rgba(120,210,220,0.12)";
+  for (let i = 0; i < 18; i++) {
+    const x = (i * 47 + 13) % W;
+    const y = (i * 29 + 8) % H;
+    ctx.fillRect(x, y, 7, 2);
+  }
+
+  // 島嶼輪廓
+  ctx.beginPath();
+  ctx.moveTo(12, 72);
+  ctx.lineTo(48, 35);
+  ctx.lineTo(104, 15);
+  ctx.lineTo(173, 12);
+  ctx.lineTo(230, 35);
+  ctx.lineTo(228, 100);
+  ctx.lineTo(172, 126);
+  ctx.lineTo(90, 130);
+  ctx.lineTo(25, 108);
+  ctx.closePath();
+  ctx.fillStyle = "#477b55";
+  ctx.fill();
+  ctx.strokeStyle = "#a4c58b";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // 區域連接路線
+  paths.forEach(([a, b]) => {
+    const A = nodes[a];
+    const B = nodes[b];
+
+    ctx.beginPath();
+    ctx.moveTo(A.x, A.y);
+    ctx.lineTo(B.x, B.y);
+    ctx.strokeStyle = "rgba(255,255,255,0.45)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([3, 3]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  });
+
+  // 區域標記
+  Object.entries(nodes).forEach(([id, node]) => {
+    const isExplored = explored.includes(id);
+    const isCurrent = S.scene === id;
+
+    ctx.beginPath();
+    ctx.arc(node.x, node.y, isCurrent ? 8 : 6, 0, Math.PI * 2);
+
+    if (isCurrent) {
+      ctx.fillStyle = "#ffe58a";
+    } else if (isExplored) {
+      ctx.fillStyle = "#d8efb4";
+    } else {
+      ctx.fillStyle = "#294a48";
+    }
+
+    ctx.fill();
+
+    ctx.strokeStyle = isCurrent ? "#ffffff" : "#b6d5a2";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.font = "10px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = isExplored ? "#ffffff" : "#b1c1b2";
+
+    ctx.fillText(
+      isExplored ? node.name : "？",
+      node.x,
+      node.y + 17
+    );
+  });
+
+  // 目前位置標題
+  ctx.textAlign = "left";
+  ctx.font = "bold 10px sans-serif";
+  ctx.fillStyle = "#fff3c4";
+  ctx.fillText("YOU ARE HERE", 7, 12);
+}
+
+ function draw(){
  const sc=scenes[S.scene];ctx.clearRect(0,0,W,H);
  // Pixel-art scene tiles: layered terrain, shore, water and cave floor.
  const tile=(sx,sy,sw,sh,x,y,w=192,h=180)=>sprite(sx,sy,sw,sh,x,y,w,h);
