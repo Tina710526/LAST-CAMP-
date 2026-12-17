@@ -1660,115 +1660,101 @@ function updateDodge(dt) {
 // 攻擊系統
 // ==========================================
 
+
 function attack() {
-  if (!started || ended || activePanel) return;
-  if (S.attackTime > 0 || S.dodgeTime > 0) return;
+    if (!p1GameStarted || p1GameEnded || activePanel) return;
+    if (S.attackTime > 0 || S.dodgeTime > 0) return;
 
-  const tool = selectedTool();
+    const tool = selectedTool();
 
-  let damage = 12;
-  let range = 68;
+    let damage = 12;
+    let range = 68;
 
-  if (tool.id === "axe") {
-    damage = 24;
-    range = 76;
-  }
-
-  if (tool.id === "pickaxe") {
-    damage = 18;
-    range = 65;
-  }
-
-  if (tool.id === "spear") {
-    damage = 30;
-    range = 105;
-  }
-
-  if (S.stamina < 5) {
-    toast("體力不足！");
-    return;
-  }
-
-  S.stamina -= 5;
-  S.attackTime = .28;
-  S.action = "attack";
-
-  let hitX = S.x;
-  let hitY = S.y;
-
-  if (S.dir === "left") hitX -= range;
-  if (S.dir === "right") hitX += range;
-  if (S.dir === "up") hitY -= range;
-  if (S.dir === "down") hitY += range;
-
-  let hitCount = 0;
-
-  enemies.forEach(enemy => {
-    if (!enemy.alive) return;
-
-    const d = Math.hypot(enemy.x - hitX, enemy.y - hitY);
-
-    if (d < 65) {
-      enemy.hp -= damage;
-      enemy.hitFlash = .18;
-
-      const angle = Math.atan2(
-        enemy.y - S.y,
-        enemy.x - S.x
-      );
-
-      enemy.knockbackX = Math.cos(angle) * 180;
-      enemy.knockbackY = Math.sin(angle) * 180;
-
-      addParticle(enemy.x, enemy.y, "#ffcf85", 10);
-      addFloatingText(
-        enemy.x,
-        enemy.y - 30,
-        "-" + damage,
-        "#ff9990"
-      );
-
-      hitCount++;
-
-      if (enemy.hp <= 0) {
-        enemy.alive = false;
-
-        const drops = Math.random() > .5 ? 2 : 1;
-        S.items.food += 0;
-
-        addFloatingText(
-          enemy.x,
-          enemy.y - 50,
-          "擊敗 " + enemy.name,
-          "#ffe69c"
-        );
-
-        say("你擊敗了" + enemy.name + "。");
-        toast("🎉 擊敗敵人！獲得 " + drops + " 份材料");
-
-        S.items.herb += drops;
-      }
+    if (tool.id === "axe") {
+        damage = 24;
+        range = 76;
+    } else if (tool.id === "pickaxe") {
+        damage = 18;
+        range = 65;
+    } else if (tool.id === "spear") {
+        damage = 30;
+        range = 105;
     }
-  });
 
-  if (hitCount === 0) {
-    addParticle(hitX, hitY, "#fff0aa", 4);
-  }
+    if (S.stamina < 5) {
+        toast("體力不足！");
+        return;
+    }
 
-  if (tool.id === "spear") {
-    addParticle(hitX, hitY, "#fff1b0", 8);
-  }
+    S.stamina -= 5;
+    S.attackTime = 0.28;
+    S.action = "attack";
+
+    let hitX = S.x;
+    let hitY = S.y;
+
+    if (S.dir === "left") hitX -= range;
+    if (S.dir === "right") hitX += range;
+    if (S.dir === "up") hitY -= range;
+    if (S.dir === "down") hitY += range;
+
+    let hitCount = 0;
+
+    enemies.forEach(enemy => {
+        if (!enemy.alive) return;
+
+        const d = Math.hypot(enemy.x - hitX, enemy.y - hitY);
+
+        if (d < 65) {
+            enemy.hp -= damage;
+            enemy.hitFlash = 0.18;
+
+            const angle = Math.atan2(
+                enemy.y - S.y,
+                enemy.x - S.x
+            );
+
+            enemy.knockbackX = Math.cos(angle) * 180;
+            enemy.knockbackY = Math.sin(angle) * 180;
+
+            addParticle(enemy.x, enemy.y, "#ffcf85", 10);
+
+            addFloatingText(
+                enemy.x,
+                enemy.y - 30,
+                "-" + damage,
+                "#ff9990"
+            );
+
+            hitCount++;
+
+            if (enemy.hp <= 0) {
+                enemy.alive = false;
+
+                const drops = Math.random() > 0.5 ? 2 : 1;
+
+                addFloatingText(
+                    enemy.x,
+                    enemy.y - 50,
+                    "擊敗 " + enemy.name,
+                    "#ffe69c"
+                );
+
+                say("你擊敗了" + enemy.name + "。");
+                toast("🎉 擊敗敵人！獲得 " + drops + " 份材料");
+
+                S.items.herb += drops;
+            }
+        }
+    });
+
+    if (hitCount === 0) {
+        toast("⚔️ 揮出攻擊！");
+    }
+
+    renderUI();
 }
 
-function updateAttack(dt) {
-  if (S.attackTime > 0) {
-    S.attackTime -= dt;
-
-    if (S.attackTime <= 0) {
-      S.action = "idle";
-    }
-  }
-}
 
 // ==========================================
 // 玩家受傷系統
@@ -2182,101 +2168,43 @@ function interact() {
 // 背包
 // ==========================================
 
+
 function openInventory() {
-  if (!started) return;
+    if (!p1GameStarted || p1GameEnded) return;
 
-  activePanel = true;
-
-  const content = document.getElementById("panelContent");
-
-  let html = `
-    <h2>🎒 冒險者背包</h2>
-    <p>目前收集到的所有物資。</p>
-    <div class="itemGrid">
-  `;
-
-  Object.entries(itemInfo).forEach(([id, info]) => {
-    html += `
-      <div class="item">
-        <div style="font-size:26px">${info.icon}</div>
-        <b>${info.name}</b>
-        <div>× ${S.items[id] || 0}</div>
-      </div>
+    let html = `
+        <div style="text-align:center">
+            <div style="font-size:48px">🎒</div>
+            <h2>冒險者背包</h2>
+            <p>看看這趟冒險收集到了哪些物資吧！</p>
+        </div>
+        <div class="itemGrid">
     `;
-  });
 
-  html += `
-    </div>
-    <div class="panelActions">
-      <button onclick="useFood()">🍎 吃野果</button>
-      <button onclick="useWater()">💧 喝水</button>
-      <button onclick="useHerb()">🌿 使用草藥</button>
-      <button onclick="closePanel()">關閉</button>
-    </div>
-  `;
+    Object.entries(itemInfo).forEach(([id, info]) => {
+        html += `
+            <div class="item">
+                <div style="font-size:30px">${info.icon}</div>
+                <b>${info.name}</b>
+                <div>× ${S.items[id] || 0}</div>
+            </div>
+        `;
+    });
 
-  content.innerHTML = html;
-  document.getElementById("panel").classList.add("show");
+    html += `
+        </div>
+        <div class="panelActions">
+            <button onclick="useFood()">🍎 吃野果</button>
+            <button onclick="useWater()">💧 喝水</button>
+            <button onclick="useHerb()">🌿 使用草藥</button>
+            <button onclick="closePanel()">關閉背包</button>
+        </div>
+    `;
+
+    p1ShowPanel("🎒 冒險者背包", html);
+    activePanel = true;
 }
 
-function useFood() {
-  if (S.items.food <= 0) {
-    toast("沒有野果了！");
-    return;
-  }
-
-  S.items.food--;
-  S.hunger = Math.min(100, S.hunger + 28);
-  S.hp = Math.min(100, S.hp + 5);
-
-  toast("🍎 吃下野果，恢復飽食度！");
-  say("你吃了一份野果。");
-
-  openInventory();
-  renderUI();
-}
-
-function useWater() {
-  if (S.items.water <= 0) {
-    toast("沒有淡水了！");
-    return;
-  }
-
-  S.items.water--;
-  S.thirst = Math.min(100, S.thirst + 35);
-
-  toast("💧 喝下淡水，恢復水分！");
-  say("你喝了一份淡水。");
-
-  openInventory();
-  renderUI();
-}
-
-function useHerb() {
-  if (S.items.herb <= 0) {
-    toast("沒有草藥了！");
-    return;
-  }
-
-  S.items.herb--;
-  S.hp = Math.min(100, S.hp + 22);
-
-  toast("🌿 使用草藥，恢復生命！");
-  say("你使用草藥治療傷口。");
-
-  openInventory();
-  renderUI();
-}
-
-function eatOrDrink() {
-  if (S.items.food > 0) {
-    useFood();
-  } else if (S.items.water > 0) {
-    useWater();
-  } else {
-    toast("背包裡沒有可以使用的食物或水！");
-  }
-}
 
 // ==========================================
 // 製作系統
