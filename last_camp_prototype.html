@@ -350,3 +350,2924 @@ button:active { transform:translateY(2px); box-shadow:none; }
 </div>
 
 <script>
+
+
+// ==========================================
+// LAST CAMP P1
+// PART 2：遊戲世界與核心資料
+// ==========================================
+
+const canvas = document.getElementById("world");
+const ctx = canvas.getContext("2d");
+const miniCanvas = document.getElementById("miniMap");
+const miniCtx = miniCanvas.getContext("2d");
+
+const WORLD_W = 3840;
+const WORLD_H = 1080;
+const REGION_W = 960;
+const REGION_H = 540;
+
+let viewW = innerWidth;
+let viewH = innerHeight;
+let cameraX = 0;
+let cameraY = 0;
+
+function resizeCanvas() {
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  canvas.width = Math.floor(innerWidth * dpr);
+  canvas.height = Math.floor(innerHeight * dpr);
+  canvas.style.width = innerWidth + "px";
+  canvas.style.height = innerHeight + "px";
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  viewW = innerWidth;
+  viewH = innerHeight;
+
+  miniCanvas.width = 340;
+  miniCanvas.height = 170;
+}
+addEventListener("resize", resizeCanvas);
+resizeCanvas();
+
+// 原本的角色與島嶼素材
+const playerSheet = new Image();
+playerSheet.src = "player_spritesheet.png";
+
+const islandArt = new Image();
+islandArt.src = "island_tileset.png";
+
+// 六個連續區域
+const regions = {
+  beach: {
+    name: "海灘營地",
+    x: 0, y: 540,
+    color: "#d9c28b",
+    ground: "#d9c28b",
+    connections: ["forest"]
+  },
+  forest: {
+    name: "靜謐森林",
+    x: 960, y: 540,
+    color: "#7fa76e",
+    ground: "#7fa76e",
+    connections: ["beach", "lake", "cave"]
+  },
+  lake: {
+    name: "月光淡水湖",
+    x: 1920, y: 540,
+    color: "#77b8c2",
+    ground: "#83b9ae",
+    connections: ["forest"]
+  },
+  cave: {
+    name: "潮濕洞窟",
+    x: 960, y: 0,
+    color: "#656b70",
+    ground: "#62696b",
+    connections: ["forest", "ruins"]
+  },
+  ruins: {
+    name: "廢棄營地",
+    x: 1920, y: 0,
+    color: "#a69a79",
+    ground: "#9c967e",
+    connections: ["cave", "mountain"]
+  },
+  mountain: {
+    name: "求救訊號山頂",
+    x: 2880, y: 0,
+    color: "#a6aaa1",
+    ground: "#a6aaa1",
+    connections: ["ruins"]
+  }
+};
+
+const S = {
+  day: 1,
+  hour: 8,
+  minute: 0,
+
+  hp: 100,
+  hunger: 92,
+  thirst: 92,
+  stamina: 100,
+
+  x: 480,
+  y: 840,
+
+  vx: 0,
+  vy: 0,
+
+  speed: 190,
+  dir: "down",
+  frame: 0,
+  animTime: 0,
+
+  action: "idle",
+  actionTime: 0,
+
+  dodgeTime: 0,
+  attackTime: 0,
+  invincible: 0,
+
+  scene: "beach",
+  selectedTool: 0,
+
+  explored: ["beach"],
+
+  items: {
+    wood: 0,
+    stone: 0,
+    food: 2,
+    water: 1,
+    herb: 0,
+    vine: 0,
+    axe: 0,
+    pickaxe: 0,
+    spear: 0,
+    shelter: 0,
+    signal: 0
+  },
+
+  flags: {
+    lake: false,
+    peak: false,
+    rescued: false
+  },
+
+  history: [
+    "你在海灘醒來了。",
+    "必須在七天內找到離開島嶼的方法。"
+  ],
+
+  quests: {
+    wood: false,
+    water: false,
+    shelter: false,
+    explore: false,
+    signal: false
+  }
+};
+
+// 物品資料
+const itemInfo = {
+  wood: { name: "木材", icon: "🪵" },
+  stone: { name: "石頭", icon: "🪨" },
+  food: { name: "野果", icon: "🍎" },
+  water: { name: "淡水", icon: "💧" },
+  herb: { name: "草藥", icon: "🌿" },
+  vine: { name: "藤蔓", icon: "🌱" },
+  axe: { name: "石斧", icon: "🪓" },
+  pickaxe: { name: "石鎬", icon: "⛏️" },
+  spear: { name: "木矛", icon: "🔱" },
+  shelter: { name: "簡易營地", icon: "⛺" },
+  signal: { name: "求救裝置", icon: "📡" }
+};
+
+// ==========================================
+// 地圖物件
+// ==========================================
+
+let objects = [];
+
+function addObject(region, id, name, x, y, emoji, type, value = 1) {
+  const r = regions[region];
+
+  objects.push({
+    id,
+    name,
+    x: r.x + x,
+    y: r.y + y,
+    emoji,
+    type,
+    value,
+    active: true,
+    hp: type === "tree" ? 3 : type === "rock" ? 3 : 1,
+    maxHp: type === "tree" ? 3 : type === "rock" ? 3 : 1,
+    respawn: 0
+  });
+}
+
+function resetObjects() {
+  objects = [];
+
+  // 海灘
+  addObject("beach", "driftwood1", "漂流木", 230, 230, "🪵", "wood", 2);
+  addObject("beach", "driftwood2", "漂流木", 650, 390, "🪵", "wood", 2);
+  addObject("beach", "food1", "野果灌木", 340, 340, "🍓", "food", 2);
+  addObject("beach", "stone1", "石頭", 750, 260, "🪨", "stone", 2);
+  addObject("beach", "npc1", "艾倫", 460, 270, "🧑", "npc");
+
+  // 森林
+  addObject("forest", "tree1", "樹木", 190, 160, "🌳", "tree", 3);
+  addObject("forest", "tree2", "樹木", 400, 350, "🌲", "tree", 3);
+  addObject("forest", "tree3", "樹木", 740, 170, "🌳", "tree", 3);
+  addObject("forest", "vine1", "藤蔓", 300, 250, "🌱", "vine", 2);
+  addObject("forest", "herb1", "草藥", 570, 420, "🌿", "herb", 2);
+  addObject("forest", "food2", "野果", 810, 370, "🍓", "food", 2);
+  addObject("forest", "npc2", "米雅", 500, 250, "👩", "npc");
+
+  // 湖泊
+  addObject("lake", "water1", "淡水水源", 450, 250, "💧", "water", 3);
+  addObject("lake", "food3", "野果", 230, 380, "🍎", "food", 2);
+  addObject("lake", "herb2", "草藥", 700, 390, "🌿", "herb", 2);
+
+  // 洞窟
+  addObject("cave", "rock1", "礦石", 230, 250, "🪨", "rock", 3);
+  addObject("cave", "rock2", "礦石", 650, 370, "⛏️", "rock", 3);
+  addObject("cave", "herb3", "洞穴植物", 450, 160, "🌿", "herb", 2);
+
+  // 遺跡
+  addObject("ruins", "box1", "廢棄物資箱", 250, 300, "📦", "chest", 1);
+  addObject("ruins", "wood3", "木材", 700, 180, "🪵", "wood", 2);
+  addObject("ruins", "npc3", "羅伊", 470, 400, "🧔", "npc");
+
+  // 山頂
+  addObject("mountain", "peak1", "山頂訊號台", 500, 240, "📡", "summit", 1);
+  addObject("mountain", "stone3", "石頭", 730, 400, "🪨", "stone", 2);
+  addObject("mountain", "npc4", "神祕女子", 330, 300, "🧙", "npc");
+}
+
+resetObjects();
+
+// ==========================================
+// 怪物資料
+// ==========================================
+
+let enemies = [];
+
+function createEnemy(region, name, x, y, emoji, hp, damage, speed) {
+  const r = regions[region];
+
+  enemies.push({
+    name,
+    x: r.x + x,
+    y: r.y + y,
+    emoji,
+    hp,
+    maxHp: hp,
+    damage,
+    speed,
+    state: "idle",
+    attackCooldown: 0,
+    hitFlash: 0,
+    knockbackX: 0,
+    knockbackY: 0,
+    alive: true,
+    anim: 0
+  });
+}
+
+function resetEnemies() {
+  enemies = [];
+
+  createEnemy("forest", "森林史萊姆", 350, 180, "🟢", 35, 8, 65);
+  createEnemy("forest", "野豬", 700, 350, "🐗", 60, 12, 90);
+  createEnemy("cave", "洞穴蝙蝠", 300, 300, "🦇", 25, 7, 100);
+  createEnemy("ruins", "遺跡幽影", 600, 250, "👻", 45, 10, 75);
+}
+
+resetEnemies();
+
+// ==========================================
+// 輸入控制
+// ==========================================
+
+const keys = {};
+let started = false;
+let ended = false;
+let activePanel = false;
+let lastTime = 0;
+let toastTimeout = null;
+
+addEventListener("keydown", e => {
+  const key = e.key.toLowerCase();
+
+  if ([
+    "arrowup", "arrowdown", "arrowleft", "arrowright",
+    " ", "shift"
+  ].includes(key)) e.preventDefault();
+
+  keys[key] = true;
+
+  if (!started || ended) return;
+
+  if (key === "e") interact();
+  if (key === "j") attack();
+  if (key === " ") dodge();
+
+  if (key >= "1" && key <= "4") {
+    selectTool(Number(key) - 1);
+  }
+
+  if (key === "i") openInventory();
+  if (key === "m") openMap();
+  if (key === "escape") closePanel();
+});
+
+addEventListener("keyup", e => {
+  keys[e.key.toLowerCase()] = false;
+});
+
+// 手機方向控制
+document.querySelectorAll("[data-key]").forEach(button => {
+  const key = button.dataset.key;
+
+  button.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    keys[key] = true;
+  });
+
+  ["pointerup", "pointerleave", "pointercancel"].forEach(event => {
+    button.addEventListener(event, () => {
+      keys[key] = false;
+    });
+  });
+});
+
+// ==========================================
+// 基礎工具函式
+// ==========================================
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
+function distance(a, b) {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+function random(min, max) {
+  return Math.random() * (max - min) + min;
+}
+
+function toast(message) {
+  const el = document.getElementById("toast");
+  el.textContent = message;
+  el.classList.add("show");
+
+  clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(() => {
+    el.classList.remove("show");
+  }, 1800);
+}
+
+function say(message) {
+  S.history.unshift(message);
+  S.history = S.history.slice(0, 12);
+}
+
+function currentRegion() {
+  for (const [id, r] of Object.entries(regions)) {
+    if (
+      S.x >= r.x && S.x < r.x + REGION_W &&
+      S.y >= r.y && S.y < r.y + REGION_H
+    ) return id;
+  }
+  return "beach";
+}
+
+function updateRegion() {
+  const region = currentRegion();
+
+  if (S.scene !== region) {
+    S.scene = region;
+
+    if (!S.explored.includes(region)) {
+      S.explored.push(region);
+      say("你發現了新區域：" + regions[region].name);
+      toast("🗺️ 新區域：" + regions[region].name);
+    }
+
+    document.getElementById("regionInfo").textContent =
+      "📍 " + regions[region].name;
+  }
+}
+
+function isInsideWorld(x, y) {
+  return x >= 20 && x <= WORLD_W - 20 &&
+         y >= 20 && y <= WORLD_H - 20;
+}
+
+// ==========================================
+// 地圖碰撞
+// ==========================================
+
+function blockedAt(x, y) {
+  // 區域之間只有指定通道可以通行
+  const region = currentRegion();
+  const target = Object.entries(regions).find(([id, r]) =>
+    x >= r.x && x < r.x + REGION_W &&
+    y >= r.y && y < r.y + REGION_H
+  );
+
+  if (!target) return true;
+
+  const targetId = target[0];
+
+  if (targetId !== region) {
+    if (!regions[region].connections.includes(targetId)) {
+      return true;
+    }
+
+    // 通道只允許從區域邊緣附近通過
+    const localX = x - regions[targetId].x;
+    const localY = y - regions[targetId].y;
+
+    if (
+      (targetId === "forest" && region === "beach" && localX < 55) ||
+      (targetId === "beach" && region === "forest" && localX > 905) ||
+      (targetId === "lake" && region === "forest" && localX < 55) ||
+      (targetId === "forest" && region === "lake" && localX > 905) ||
+      (targetId === "cave" && region === "forest" && localY > 485) ||
+      (targetId === "forest" && region === "cave" && localY < 55) ||
+      (targetId === "ruins" && region === "cave" && localX < 55) ||
+      (targetId === "cave" && region === "ruins" && localX > 905) ||
+      (targetId === "mountain" && region === "ruins" && localX < 55) ||
+      (targetId === "ruins" && region === "mountain" && localX > 905)
+    ) return false;
+
+    return true;
+  }
+
+  // 物件碰撞
+  for (const obj of objects) {
+    if (!obj.active) continue;
+
+    if (
+      ["tree", "rock", "chest", "summit"].includes(obj.type) &&
+      Math.hypot(x - obj.x, y - obj.y) < 30
+    ) return true;
+  }
+
+  return false;
+}
+
+function movePlayer(dx, dy) {
+  const nx = S.x + dx;
+  const ny = S.y + dy;
+
+  if (!blockedAt(nx, S.y) && isInsideWorld(nx, S.y)) {
+    S.x = nx;
+  }
+
+  if (!blockedAt(S.x, ny) && isInsideWorld(S.x, ny)) {
+    S.y = ny;
+  }
+
+  updateRegion();
+}
+
+// ==========================================
+// 鏡頭
+// ==========================================
+
+function updateCamera() {
+  cameraX = clamp(
+    S.x - viewW / 2,
+    0,
+    WORLD_W - viewW
+  );
+
+  cameraY = clamp(
+    S.y - viewH / 2,
+    0,
+    WORLD_H - viewH
+  );
+}
+
+
+// ==========================================
+// PART 3：場景繪製、角色動畫、怪物與小地圖
+// ==========================================
+
+let particles = [];
+let floatingTexts = [];
+let ambientParticles = [];
+
+function addParticle(x, y, color, amount = 8) {
+  for (let i = 0; i < amount; i++) {
+    particles.push({
+      x, y,
+      vx: random(-100, 100),
+      vy: random(-130, 20),
+      life: random(.3, .8),
+      maxLife: .8,
+      size: random(2, 6),
+      color
+    });
+  }
+}
+
+function addFloatingText(x, y, text, color = "#fff5c9") {
+  floatingTexts.push({
+    x, y, text,
+    life: 1,
+    vy: -35,
+    color
+  });
+}
+
+function updateEffects(dt) {
+  particles.forEach(p => {
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += 180 * dt;
+    p.life -= dt;
+  });
+  particles = particles.filter(p => p.life > 0);
+
+  floatingTexts.forEach(t => {
+    t.y += t.vy * dt;
+    t.life -= dt;
+  });
+  floatingTexts = floatingTexts.filter(t => t.life > 0);
+
+  ambientParticles.forEach(p => {
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.life -= dt;
+
+    if (p.life <= 0) {
+      p.x = S.x + random(-viewW, viewW);
+      p.y = S.y + random(-viewH, viewH);
+      p.life = random(2, 6);
+    }
+  });
+}
+
+function initAmbient() {
+  ambientParticles = [];
+
+  for (let i = 0; i < 35; i++) {
+    ambientParticles.push({
+      x: random(0, WORLD_W),
+      y: random(0, WORLD_H),
+      vx: random(-5, 5),
+      vy: random(-8, 8),
+      life: random(1, 6),
+      size: random(2, 4)
+    });
+  }
+}
+
+initAmbient();
+
+// ==========================================
+// 地面繪製
+// ==========================================
+
+function drawGround() {
+  for (const [id, r] of Object.entries(regions)) {
+    const sx = r.x - cameraX;
+    const sy = r.y - cameraY;
+
+    if (
+      sx > viewW || sy > viewH ||
+      sx + REGION_W < 0 || sy + REGION_H < 0
+    ) continue;
+
+    ctx.fillStyle = r.ground;
+    ctx.fillRect(sx, sy, REGION_W, REGION_H);
+
+    // 地面紋理
+    for (let i = 0; i < 90; i++) {
+      const px = sx + ((i * 137) % REGION_W);
+      const py = sy + ((i * 83) % REGION_H);
+
+      if (id === "beach") {
+        ctx.fillStyle = i % 2 ? "#e7d29e" : "#c8b17b";
+        ctx.fillRect(px, py, 3, 3);
+      } else if (id === "forest") {
+        ctx.fillStyle = i % 2 ? "#6f9a61" : "#91b67a";
+        ctx.fillRect(px, py, 5, 3);
+      } else if (id === "lake") {
+        ctx.fillStyle = i % 2 ? "#9cc9b9" : "#74aaa3";
+        ctx.fillRect(px, py, 8, 2);
+      } else if (id === "cave") {
+        ctx.fillStyle = i % 2 ? "#515b5d" : "#777d7b";
+        ctx.fillRect(px, py, 5, 4);
+      } else {
+        ctx.fillStyle = i % 2 ? "#aaa58c" : "#8d927f";
+        ctx.fillRect(px, py, 5, 3);
+      }
+    }
+
+    drawRegionDecor(id, sx, sy);
+  }
+}
+
+function drawRegionDecor(id, sx, sy) {
+  // 區域邊界
+  ctx.strokeStyle = "rgba(50,45,35,.22)";
+  ctx.lineWidth = 4;
+  ctx.strokeRect(sx, sy, REGION_W, REGION_H);
+
+  if (id === "beach") {
+    // 海岸線
+    ctx.fillStyle = "#72b6c5";
+    ctx.fillRect(sx, sy + 500, REGION_W, 40);
+
+    ctx.fillStyle = "#d4c18e";
+    for (let i = 0; i < 25; i++) {
+      ctx.fillRect(sx + i * 40, sy + 493, 22, 5);
+    }
+
+    // 貝殼
+    for (let i = 0; i < 18; i++) {
+      const x = sx + ((i * 173) % 900);
+      const y = sy + 100 + ((i * 91) % 330);
+      ctx.font = "13px serif";
+      ctx.fillText(i % 2 ? "🐚" : "✦", x, y);
+    }
+  }
+
+  if (id === "forest") {
+    // 森林草叢
+    for (let i = 0; i < 35; i++) {
+      const x = sx + ((i * 113) % 930);
+      const y = sy + ((i * 79) % 500);
+
+      ctx.fillStyle = i % 2 ? "#547c4e" : "#9fbd78";
+      ctx.beginPath();
+      ctx.arc(x, y, 7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  if (id === "lake") {
+    // 湖面
+    ctx.fillStyle = "rgba(73,157,183,.65)";
+    ctx.beginPath();
+    ctx.ellipse(sx + 500, sy + 260, 280, 160, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "rgba(220,250,245,.6)";
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 5; i++) {
+      ctx.beginPath();
+      ctx.ellipse(
+        sx + 500,
+        sy + 260,
+        100 + i * 32,
+        50 + i * 18,
+        0, 0, Math.PI * 2
+      );
+      ctx.stroke();
+    }
+  }
+
+  if (id === "cave") {
+    // 洞穴陰影
+    const gradient = ctx.createRadialGradient(
+      sx + 480, sy + 260, 40,
+      sx + 480, sy + 260, 500
+    );
+    gradient.addColorStop(0, "rgba(0,0,0,0)");
+    gradient.addColorStop(1, "rgba(0,0,0,.42)");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(sx, sy, REGION_W, REGION_H);
+
+    ctx.font = "36px serif";
+    ctx.fillText("🕸️", sx + 100, sy + 100);
+    ctx.fillText("💎", sx + 800, sy + 430);
+  }
+
+  if (id === "ruins") {
+    // 廢墟建築
+    ctx.fillStyle = "#716e60";
+    ctx.fillRect(sx + 100, sy + 80, 180, 35);
+    ctx.fillRect(sx + 100, sy + 80, 35, 180);
+    ctx.fillRect(sx + 245, sy + 80, 35, 180);
+
+    ctx.fillStyle = "#c1b18b";
+    ctx.fillRect(sx + 150, sy + 130, 75, 8);
+    ctx.font = "34px serif";
+    ctx.fillText("🏚️", sx + 650, sy + 100);
+  }
+
+  if (id === "mountain") {
+    // 山頂岩石與訊號塔
+    ctx.fillStyle = "#777f7d";
+    ctx.beginPath();
+    ctx.moveTo(sx + 150, sy + 500);
+    ctx.lineTo(sx + 450, sy + 70);
+    ctx.lineTo(sx + 780, sy + 500);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#d9d5c3";
+    ctx.beginPath();
+    ctx.moveTo(sx + 450, sy + 70);
+    ctx.lineTo(sx + 530, sy + 190);
+    ctx.lineTo(sx + 380, sy + 190);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+// ==========================================
+// 地圖物件繪製
+// ==========================================
+
+function drawObject(obj) {
+  if (!obj.active) return;
+
+  const x = obj.x - cameraX;
+  const y = obj.y - cameraY;
+
+  if (x < -80 || x > viewW + 80 ||
+      y < -80 || y > viewH + 80) return;
+
+  const near = distance(S, obj) < 75;
+
+  if (near) {
+    ctx.beginPath();
+    ctx.ellipse(x, y + 18, 28, 9, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,235,160,.35)";
+    ctx.fill();
+  }
+
+  ctx.textAlign = "center";
+
+  if (obj.type === "tree") {
+    ctx.fillStyle = "#76513a";
+    ctx.fillRect(x - 8, y - 5, 16, 45);
+
+    ctx.fillStyle = "#315d40";
+    ctx.beginPath();
+    ctx.arc(x, y - 24, 34, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#477c4e";
+    ctx.beginPath();
+    ctx.arc(x - 18, y - 38, 20, 0, Math.PI * 2);
+    ctx.arc(x + 17, y - 35, 21, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#8bbd70";
+    ctx.beginPath();
+    ctx.arc(x - 9, y - 47, 9, 0, Math.PI * 2);
+    ctx.fill();
+
+  } else if (obj.type === "rock") {
+    ctx.fillStyle = "#747d7b";
+    ctx.beginPath();
+    ctx.moveTo(x - 23, y + 12);
+    ctx.lineTo(x - 15, y - 18);
+    ctx.lineTo(x + 8, y - 28);
+    ctx.lineTo(x + 27, y - 8);
+    ctx.lineTo(x + 22, y + 14);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#aeb7af";
+    ctx.fillRect(x - 10, y - 15, 9, 5);
+
+  } else {
+    ctx.font = "30px serif";
+    ctx.fillText(obj.emoji, x, y + 10);
+  }
+
+  if (obj.hp < obj.maxHp) {
+    ctx.fillStyle = "#382d24";
+    ctx.fillRect(x - 20, y - 48, 40, 5);
+    ctx.fillStyle = "#e5a64d";
+    ctx.fillRect(
+      x - 20, y - 48,
+      40 * obj.hp / obj.maxHp, 5
+    );
+  }
+
+  if (near) {
+    ctx.font = "12px Microsoft JhengHei";
+    ctx.fillStyle = "#fff9e7";
+    ctx.strokeStyle = "#44382d";
+    ctx.lineWidth = 3;
+    ctx.strokeText(obj.name, x, y - 55);
+    ctx.fillText(obj.name, x, y - 55);
+  }
+
+  ctx.textAlign = "left";
+}
+
+// ==========================================
+// 玩家角色繪製
+// ==========================================
+
+function drawPlayer() {
+  const x = S.x - cameraX;
+  const y = S.y - cameraY;
+
+  const moving = Math.abs(S.vx) + Math.abs(S.vy) > 1;
+  const bob = moving ? Math.sin(S.animTime * 12) * 3 : 0;
+
+  ctx.save();
+
+  // 無敵閃爍
+  if (S.invincible > 0 && Math.floor(S.invincible * 12) % 2 === 0) {
+    ctx.globalAlpha = .45;
+  }
+
+  // 角色影子
+  ctx.fillStyle = "rgba(30,30,20,.25)";
+  ctx.beginPath();
+  ctx.ellipse(x, y + 20, 18, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 角色閃避殘影
+  if (S.dodgeTime > 0) {
+    ctx.globalAlpha = .2;
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    ctx.arc(x - S.vx * .1, y - S.vy * .1, 20, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  // 優先使用原本的 spritesheet
+  if (
+    playerSheet.complete &&
+    playerSheet.naturalWidth > 0
+  ) {
+    const frameW = playerSheet.naturalWidth / 4;
+    const frameH = playerSheet.naturalHeight / 4;
+
+    const row = {
+      down: 0,
+      left: 1,
+      right: 2,
+      up: 3
+    }[S.dir] ?? 0;
+
+    const col = moving ? Math.floor(S.animTime * 9) % 4 : 0;
+
+    ctx.drawImage(
+      playerSheet,
+      col * frameW,
+      row * frameH,
+      frameW,
+      frameH,
+      x - 25,
+      y - 42 + bob,
+      50,
+      65
+    );
+  } else {
+    // 素材未載入時的角色替代圖
+    ctx.fillStyle = "#e8b68e";
+    ctx.beginPath();
+    ctx.arc(x, y - 22 + bob, 13, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#76523e";
+    ctx.fillRect(x - 13, y - 10 + bob, 26, 31);
+
+    ctx.fillStyle = "#f2d6a6";
+    ctx.fillRect(x - 8, y + bob, 16, 20);
+  }
+
+  // 攻擊動畫
+  if (S.attackTime > 0) {
+    const angle = {
+      down: Math.PI / 2,
+      up: -Math.PI / 2,
+      left: Math.PI,
+      right: 0
+    }[S.dir];
+
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+
+    ctx.strokeStyle = "#fff3ad";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(25, 0, 38, -1.05, 1.05);
+    ctx.stroke();
+
+    ctx.fillStyle = "#f5d77e";
+    ctx.beginPath();
+    ctx.arc(42, 0, 6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+// ==========================================
+// 怪物繪製
+// ==========================================
+
+function drawEnemies() {
+  enemies.forEach(enemy => {
+    if (!enemy.alive) return;
+
+    const x = enemy.x - cameraX;
+    const y = enemy.y - cameraY;
+
+    if (x < -60 || x > viewW + 60 ||
+        y < -60 || y > viewH + 60) return;
+
+    ctx.save();
+
+    const bob = Math.sin(enemy.anim * 5) * 3;
+
+    ctx.fillStyle = "rgba(20,20,20,.25)";
+    ctx.beginPath();
+    ctx.ellipse(x, y + 15, 20, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.font = "36px serif";
+    ctx.textAlign = "center";
+
+    if (enemy.hitFlash > 0) {
+      ctx.globalAlpha = .5;
+    }
+
+    ctx.fillText(enemy.emoji, x, y + bob);
+
+    ctx.globalAlpha = 1;
+
+    // 怪物血條
+    ctx.fillStyle = "#3b2927";
+    ctx.fillRect(x - 23, y - 35, 46, 6);
+
+    ctx.fillStyle = "#e76b62";
+    ctx.fillRect(
+      x - 23,
+      y - 35,
+      46 * enemy.hp / enemy.maxHp,
+      6
+    );
+
+    if (distance(S, enemy) < 130) {
+      ctx.fillStyle = "#fff8df";
+      ctx.strokeStyle = "#46362a";
+      ctx.lineWidth = 3;
+      ctx.font = "11px Microsoft JhengHei";
+      ctx.strokeText(enemy.name, x, y - 44);
+      ctx.fillText(enemy.name, x, y - 44);
+    }
+
+    ctx.restore();
+  });
+}
+
+// ==========================================
+// 粒子與浮動文字
+// ==========================================
+
+function drawEffects() {
+  particles.forEach(p => {
+    ctx.globalAlpha = clamp(p.life / p.maxLife, 0, 1);
+    ctx.fillStyle = p.color;
+    ctx.fillRect(
+      p.x - cameraX,
+      p.y - cameraY,
+      p.size,
+      p.size
+    );
+  });
+
+  floatingTexts.forEach(t => {
+    ctx.globalAlpha = clamp(t.life, 0, 1);
+    ctx.font = "bold 15px Microsoft JhengHei";
+    ctx.textAlign = "center";
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#44372d";
+    ctx.strokeText(
+      t.text,
+      t.x - cameraX,
+      t.y - cameraY
+    );
+    ctx.fillStyle = t.color;
+    ctx.fillText(
+      t.text,
+      t.x - cameraX,
+      t.y - cameraY
+    );
+  });
+
+  ctx.globalAlpha = 1;
+  ctx.textAlign = "left";
+}
+
+// ==========================================
+// 環境粒子
+// ==========================================
+
+function drawAmbient() {
+  const region = regions[S.scene];
+
+  ambientParticles.forEach(p => {
+    const x = p.x - cameraX;
+    const y = p.y - cameraY;
+
+    if (x < 0 || x > viewW || y < 0 || y > viewH) return;
+
+    ctx.globalAlpha = .4;
+    ctx.fillStyle = S.scene === "cave" ? "#d4e2d4" : "#fff5c2";
+    ctx.beginPath();
+    ctx.arc(x, y, p.size || 2, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  ctx.globalAlpha = 1;
+}
+
+// ==========================================
+// 小地圖
+// ==========================================
+
+function drawMinimap() {
+  const w = miniCanvas.width;
+  const h = miniCanvas.height;
+
+  miniCtx.clearRect(0, 0, w, h);
+
+  miniCtx.fillStyle = "#e9dfc3";
+  miniCtx.fillRect(0, 0, w, h);
+
+  const scaleX = w / WORLD_W;
+  const scaleY = h / WORLD_H;
+
+  for (const [id, r] of Object.entries(regions)) {
+    miniCtx.fillStyle = S.explored.includes(id)
+      ? r.color
+      : "#aaa99a";
+
+    miniCtx.fillRect(
+      r.x * scaleX,
+      r.y * scaleY,
+      REGION_W * scaleX,
+      REGION_H * scaleY
+    );
+
+    miniCtx.strokeStyle = "rgba(50,40,30,.5)";
+    miniCtx.strokeRect(
+      r.x * scaleX,
+      r.y * scaleY,
+      REGION_W * scaleX,
+      REGION_H * scaleY
+    );
+  }
+
+  // 玩家位置
+  miniCtx.fillStyle = "#ed514c";
+  miniCtx.beginPath();
+  miniCtx.arc(
+    S.x * scaleX,
+    S.y * scaleY,
+    6,
+    0,
+    Math.PI * 2
+  );
+  miniCtx.fill();
+
+  miniCtx.strokeStyle = "#fff";
+  miniCtx.lineWidth = 2;
+  miniCtx.stroke();
+}
+
+// ==========================================
+// 主畫面繪製
+// ==========================================
+
+function draw() {
+  ctx.clearRect(0, 0, viewW, viewH);
+
+  drawGround();
+
+  // 遠景物件先畫
+  objects
+    .filter(o => o.y < S.y)
+    .forEach(drawObject);
+
+  drawEnemies();
+
+  // 玩家
+  drawPlayer();
+
+  // 近景物件後畫
+  objects
+    .filter(o => o.y >= S.y)
+    .forEach(drawObject);
+
+  drawAmbient();
+  drawEffects();
+
+  // 洞窟暗角
+  if (S.scene === "cave") {
+    const g = ctx.createRadialGradient(
+      viewW / 2, viewH / 2, 100,
+      viewW / 2, viewH / 2, Math.max(viewW, viewH) * .7
+    );
+
+    g.addColorStop(0, "rgba(0,0,0,0)");
+    g.addColorStop(1, "rgba(0,0,0,.35)");
+
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, viewW, viewH);
+  }
+
+  drawMinimap();
+}
+
+
+// ==========================================
+// PART 4：角色控制、戰鬥、怪物 AI
+// ==========================================
+
+// ==========================================
+// 工具快捷欄
+// ==========================================
+
+const tools = [
+  { id: "hand", name: "徒手", icon: "✋" },
+  { id: "axe", name: "石斧", icon: "🪓" },
+  { id: "pickaxe", name: "石鎬", icon: "⛏️" },
+  { id: "spear", name: "木矛", icon: "🔱" }
+];
+
+function selectTool(index) {
+  if (index < 0 || index >= tools.length) return;
+
+  const tool = tools[index];
+
+  if (tool.id !== "hand" && S.items[tool.id] <= 0) {
+    toast("你還沒有製作這項工具！");
+    return;
+  }
+
+  S.selectedTool = index;
+  renderQuickbar();
+  toast("已切換：" + tool.name);
+}
+
+function renderQuickbar() {
+  const bar = document.getElementById("quickbar");
+  bar.innerHTML = "";
+
+  tools.forEach((tool, index) => {
+    const count = tool.id === "hand"
+      ? ""
+      : "×" + (S.items[tool.id] || 0);
+
+    const div = document.createElement("div");
+    div.className = "slot" +
+      (S.selectedTool === index ? " selected" : "");
+
+    div.innerHTML = `
+      <span>${tool.icon}</span>
+      <small>${index + 1} ${count}</small>
+    `;
+
+    div.onclick = () => selectTool(index);
+    bar.appendChild(div);
+  });
+}
+
+renderQuickbar();
+
+function selectedTool() {
+  return tools[S.selectedTool] || tools[0];
+}
+
+// ==========================================
+// 角色移動
+// ==========================================
+
+function updateMovement(dt) {
+  if (activePanel || ended) {
+    S.vx = 0;
+    S.vy = 0;
+    return;
+  }
+
+  if (S.dodgeTime > 0) {
+    return;
+  }
+
+  let dx = 0;
+  let dy = 0;
+
+  if (keys["w"] || keys["arrowup"]) dy -= 1;
+  if (keys["s"] || keys["arrowdown"]) dy += 1;
+  if (keys["a"] || keys["arrowleft"]) dx -= 1;
+  if (keys["d"] || keys["arrowright"]) dx += 1;
+
+  const moving = dx !== 0 || dy !== 0;
+
+  if (moving) {
+    const length = Math.hypot(dx, dy);
+    dx /= length;
+    dy /= length;
+
+    if (Math.abs(dx) > Math.abs(dy)) {
+      S.dir = dx > 0 ? "right" : "left";
+    } else {
+      S.dir = dy > 0 ? "down" : "up";
+    }
+  }
+
+  const sprinting = moving &&
+    (keys["shift"] || keys["control"]) &&
+    S.stamina > 0;
+
+  const speed = sprinting ? 290 : S.speed;
+
+  if (sprinting) {
+    S.stamina = Math.max(0, S.stamina - 17 * dt);
+  } else {
+    S.stamina = Math.min(100, S.stamina + 10 * dt);
+  }
+
+  S.vx = dx * speed;
+  S.vy = dy * speed;
+
+  movePlayer(S.vx * dt, S.vy * dt);
+
+  if (moving) {
+    S.animTime += dt;
+    S.action = sprinting ? "run" : "walk";
+  } else {
+    S.action = "idle";
+  }
+}
+
+// ==========================================
+// 閃避系統
+// ==========================================
+
+function dodge() {
+  if (!started || ended || activePanel) return;
+  if (S.dodgeTime > 0) return;
+
+  if (S.stamina < 18) {
+    toast("體力不足，無法閃避！");
+    return;
+  }
+
+  S.stamina -= 18;
+  S.dodgeTime = .38;
+  S.invincible = .55;
+  S.action = "dodge";
+
+  let dx = 0;
+  let dy = 0;
+
+  if (S.dir === "left") dx = -1;
+  if (S.dir === "right") dx = 1;
+  if (S.dir === "up") dy = -1;
+  if (S.dir === "down") dy = 1;
+
+  S.vx = dx * 560;
+  S.vy = dy * 560;
+
+  addParticle(S.x, S.y, "#fff2c2", 12);
+  addFloatingText(S.x, S.y - 35, "DODGE!", "#fff3a8");
+}
+
+function updateDodge(dt) {
+  if (S.dodgeTime <= 0) return;
+
+  S.dodgeTime -= dt;
+
+  movePlayer(S.vx * dt, S.vy * dt);
+
+  if (S.dodgeTime <= 0) {
+    S.vx = 0;
+    S.vy = 0;
+    S.action = "idle";
+  }
+}
+
+// ==========================================
+// 攻擊系統
+// ==========================================
+
+function attack() {
+  if (!started || ended || activePanel) return;
+  if (S.attackTime > 0 || S.dodgeTime > 0) return;
+
+  const tool = selectedTool();
+
+  let damage = 12;
+  let range = 68;
+
+  if (tool.id === "axe") {
+    damage = 24;
+    range = 76;
+  }
+
+  if (tool.id === "pickaxe") {
+    damage = 18;
+    range = 65;
+  }
+
+  if (tool.id === "spear") {
+    damage = 30;
+    range = 105;
+  }
+
+  if (S.stamina < 5) {
+    toast("體力不足！");
+    return;
+  }
+
+  S.stamina -= 5;
+  S.attackTime = .28;
+  S.action = "attack";
+
+  let hitX = S.x;
+  let hitY = S.y;
+
+  if (S.dir === "left") hitX -= range;
+  if (S.dir === "right") hitX += range;
+  if (S.dir === "up") hitY -= range;
+  if (S.dir === "down") hitY += range;
+
+  let hitCount = 0;
+
+  enemies.forEach(enemy => {
+    if (!enemy.alive) return;
+
+    const d = Math.hypot(enemy.x - hitX, enemy.y - hitY);
+
+    if (d < 65) {
+      enemy.hp -= damage;
+      enemy.hitFlash = .18;
+
+      const angle = Math.atan2(
+        enemy.y - S.y,
+        enemy.x - S.x
+      );
+
+      enemy.knockbackX = Math.cos(angle) * 180;
+      enemy.knockbackY = Math.sin(angle) * 180;
+
+      addParticle(enemy.x, enemy.y, "#ffcf85", 10);
+      addFloatingText(
+        enemy.x,
+        enemy.y - 30,
+        "-" + damage,
+        "#ff9990"
+      );
+
+      hitCount++;
+
+      if (enemy.hp <= 0) {
+        enemy.alive = false;
+
+        const drops = Math.random() > .5 ? 2 : 1;
+        S.items.food += 0;
+
+        addFloatingText(
+          enemy.x,
+          enemy.y - 50,
+          "擊敗 " + enemy.name,
+          "#ffe69c"
+        );
+
+        say("你擊敗了" + enemy.name + "。");
+        toast("🎉 擊敗敵人！獲得 " + drops + " 份材料");
+
+        S.items.herb += drops;
+      }
+    }
+  });
+
+  if (hitCount === 0) {
+    addParticle(hitX, hitY, "#fff0aa", 4);
+  }
+
+  if (tool.id === "spear") {
+    addParticle(hitX, hitY, "#fff1b0", 8);
+  }
+}
+
+function updateAttack(dt) {
+  if (S.attackTime > 0) {
+    S.attackTime -= dt;
+
+    if (S.attackTime <= 0) {
+      S.action = "idle";
+    }
+  }
+}
+
+// ==========================================
+// 玩家受傷系統
+// ==========================================
+
+function hurtPlayer(damage, source = "敵人") {
+  if (S.invincible > 0 || S.dodgeTime > 0) return;
+
+  S.hp = Math.max(0, S.hp - damage);
+  S.invincible = 1.1;
+
+  addParticle(S.x, S.y, "#f16d69", 12);
+  addFloatingText(
+    S.x,
+    S.y - 45,
+    "-" + damage + " HP",
+    "#ff7777"
+  );
+
+  toast("受到 " + source + " 攻擊！");
+
+  say("你受到攻擊，生命值減少了。");
+
+  if (S.hp <= 0) {
+    gameOver();
+  }
+}
+
+// ==========================================
+// 怪物 AI
+// ==========================================
+
+function updateEnemies(dt) {
+  enemies.forEach(enemy => {
+    if (!enemy.alive) return;
+
+    enemy.anim += dt;
+    enemy.attackCooldown = Math.max(
+      0,
+      enemy.attackCooldown - dt
+    );
+
+    enemy.hitFlash = Math.max(
+      0,
+      enemy.hitFlash - dt
+    );
+
+    const dx = S.x - enemy.x;
+    const dy = S.y - enemy.y;
+    const d = Math.hypot(dx, dy);
+
+    // 擊退效果
+    if (
+      Math.abs(enemy.knockbackX) > 1 ||
+      Math.abs(enemy.knockbackY) > 1
+    ) {
+      const kx = enemy.knockbackX * dt;
+      const ky = enemy.knockbackY * dt;
+
+      enemy.x += kx;
+      enemy.y += ky;
+
+      enemy.knockbackX *= Math.pow(.05, dt);
+      enemy.knockbackY *= Math.pow(.05, dt);
+
+      return;
+    }
+
+    // 玩家距離過遠，怪物回到原本區域
+    const enemyRegion = Object.entries(regions).find(
+      ([id, r]) =>
+        enemy.x >= r.x &&
+        enemy.x < r.x + REGION_W &&
+        enemy.y >= r.y &&
+        enemy.y < r.y + REGION_H
+    );
+
+    const playerRegion = currentRegion();
+
+    if (!enemyRegion || enemyRegion[0] !== playerRegion) {
+      enemy.state = "idle";
+      return;
+    }
+
+    // 偵測玩家
+    if (d < 280) {
+      enemy.state = "chase";
+    } else {
+      enemy.state = "idle";
+    }
+
+    if (enemy.state === "chase" && d > 40) {
+      const mx = dx / d;
+      const my = dy / d;
+
+      const speed = enemy.speed;
+
+      const nextX = enemy.x + mx * speed * dt;
+      const nextY = enemy.y + my * speed * dt;
+
+      if (!blockedAt(nextX, enemy.y)) {
+        enemy.x = nextX;
+      }
+
+      if (!blockedAt(enemy.x, nextY)) {
+        enemy.y = nextY;
+      }
+    }
+
+    // 怪物攻擊
+    if (d < 48 && enemy.attackCooldown <= 0) {
+      enemy.attackCooldown = 1.35;
+      hurtPlayer(enemy.damage, enemy.name);
+    }
+  });
+}
+
+// ==========================================
+// 生存狀態更新
+// ==========================================
+
+function updateSurvival(dt) {
+  if (activePanel || ended) return;
+
+  S.invincible = Math.max(0, S.invincible - dt);
+
+  // 時間流逝
+  const previousDay = S.day;
+
+  S.minute += dt * 4;
+
+  while (S.minute >= 60) {
+    S.minute -= 60;
+    S.hour++;
+  }
+
+  if (S.hour >= 24) {
+    S.hour = 0;
+    S.day++;
+  }
+
+  if (S.day !== previousDay) {
+    say("新的一天開始了！");
+    toast("🌅 第 " + S.day + " 天");
+  }
+
+  // 飢餓與口渴
+  S.hunger = Math.max(0, S.hunger - .12 * dt);
+  S.thirst = Math.max(0, S.thirst - .18 * dt);
+
+  if (S.hunger <= 0 || S.thirst <= 0) {
+    S.hp = Math.max(0, S.hp - 2.5 * dt);
+  }
+
+  if (S.hp <= 0) {
+    gameOver();
+  }
+
+  // 每日生存上限
+  if (S.day > 7) {
+    S.day = 7;
+    gameOver();
+  }
+}
+
+// ==========================================
+// 整合更新
+// ==========================================
+
+function updateGame(dt) {
+  if (!started || ended) return;
+
+  updateMovement(dt);
+  updateDodge(dt);
+  updateAttack(dt);
+  updateEnemies(dt);
+  updateSurvival(dt);
+  updateEffects(dt);
+
+  updateCamera();
+  renderUI();
+}
+
+  
+// ==========================================
+// PART 5：採集、背包、製作、NPC、生存任務
+// ==========================================
+
+// ==========================================
+// 附近物件搜尋
+// ==========================================
+
+function nearestObject(maxDistance = 90) {
+  let found = null;
+  let best = maxDistance;
+
+  objects.forEach(obj => {
+    if (!obj.active) return;
+
+    const d = distance(S, obj);
+
+    if (d < best) {
+      found = obj;
+      best = d;
+    }
+  });
+
+  return found;
+}
+
+function nearestEnemy(maxDistance = 100) {
+  let found = null;
+  let best = maxDistance;
+
+  enemies.forEach(enemy => {
+    if (!enemy.alive) return;
+
+    const d = distance(S, enemy);
+
+    if (d < best) {
+      found = enemy;
+      best = d;
+    }
+  });
+
+  return found;
+}
+
+// ==========================================
+// 採集動畫
+// ==========================================
+
+let gathering = null;
+
+function startGather(obj) {
+  if (gathering) return;
+
+  gathering = {
+    object: obj,
+    timer: .45,
+    maxTimer: .45
+  };
+
+  S.action = "gather";
+
+  addParticle(obj.x, obj.y, "#fff0a8", 8);
+}
+
+function updateGathering(dt) {
+  if (!gathering) return;
+
+  gathering.timer -= dt;
+
+  if (gathering.timer <= 0) {
+    const obj = gathering.object;
+
+    if (obj.active) {
+      harvestObject(obj);
+    }
+
+    gathering = null;
+    S.action = "idle";
+  }
+}
+
+function harvestObject(obj) {
+  const tool = selectedTool();
+
+  let power = 1;
+
+  if (obj.type === "tree" && tool.id === "axe") {
+    power = 2;
+  }
+
+  if (obj.type === "rock" && tool.id === "pickaxe") {
+    power = 2;
+  }
+
+  obj.hp -= power;
+
+  addParticle(obj.x, obj.y, "#f6d68d", 12);
+
+  if (obj.hp > 0) {
+    addFloatingText(obj.x, obj.y - 35, "敲擊！");
+    toast(obj.name + " 還需要再採集幾次");
+    return;
+  }
+
+  obj.active = false;
+
+  let item = null;
+  let amount = obj.value || 1;
+
+  switch (obj.type) {
+    case "tree":
+    case "wood":
+      item = "wood";
+      break;
+
+    case "rock":
+    case "stone":
+      item = "stone";
+      break;
+
+    case "food":
+      item = "food";
+      break;
+
+    case "water":
+      item = "water";
+      break;
+
+    case "herb":
+      item = "herb";
+      break;
+
+    case "vine":
+      item = "vine";
+      break;
+
+    case "chest":
+      S.items.wood += 2;
+      S.items.stone += 2;
+      S.items.herb += 1;
+      addFloatingText(obj.x, obj.y - 30, "寶箱已開啟！");
+      toast("📦 找到木材、石頭與草藥！");
+      say("你打開了廢棄物資箱。");
+      renderUI();
+      return;
+
+    case "summit":
+      openSummit();
+      obj.active = true;
+      return;
+  }
+
+  if (item) {
+    S.items[item] += amount;
+
+    addFloatingText(
+      obj.x,
+      obj.y - 35,
+      "+" + amount + " " + itemInfo[item].name,
+      "#fff2aa"
+    );
+
+    toast(
+      itemInfo[item].icon +
+      " 獲得 " + itemInfo[item].name +
+      " ×" + amount
+    );
+
+    say("取得" + itemInfo[item].name + " ×" + amount);
+  }
+
+  // 採集任務
+  updateQuests();
+  renderUI();
+}
+
+// ==========================================
+// 互動系統
+// ==========================================
+
+function interact() {
+  if (!started || ended || activePanel) return;
+
+  const obj = nearestObject(100);
+
+  if (!obj) {
+    const enemy = nearestEnemy(80);
+
+    if (enemy) {
+      toast("附近有敵人，按 J 攻擊！");
+    } else {
+      toast("附近沒有可以互動的物件。");
+    }
+
+    return;
+  }
+
+  if (obj.type === "npc") {
+    openNpc(obj);
+    return;
+  }
+
+  if (obj.type === "summit") {
+    openSummit();
+    return;
+  }
+
+  if (obj.type === "water") {
+    S.items.water += obj.value;
+    obj.active = false;
+    addFloatingText(obj.x, obj.y - 30, "+淡水");
+    toast("💧 取得淡水！");
+    updateQuests();
+    renderUI();
+    return;
+  }
+
+  if (obj.type === "chest") {
+    harvestObject(obj);
+    return;
+  }
+
+  startGather(obj);
+}
+
+// ==========================================
+// 背包
+// ==========================================
+
+function openInventory() {
+  if (!started) return;
+
+  activePanel = true;
+
+  const content = document.getElementById("panelContent");
+
+  let html = `
+    <h2>🎒 冒險者背包</h2>
+    <p>目前收集到的所有物資。</p>
+    <div class="itemGrid">
+  `;
+
+  Object.entries(itemInfo).forEach(([id, info]) => {
+    html += `
+      <div class="item">
+        <div style="font-size:26px">${info.icon}</div>
+        <b>${info.name}</b>
+        <div>× ${S.items[id] || 0}</div>
+      </div>
+    `;
+  });
+
+  html += `
+    </div>
+    <div class="panelActions">
+      <button onclick="useFood()">🍎 吃野果</button>
+      <button onclick="useWater()">💧 喝水</button>
+      <button onclick="useHerb()">🌿 使用草藥</button>
+      <button onclick="closePanel()">關閉</button>
+    </div>
+  `;
+
+  content.innerHTML = html;
+  document.getElementById("panel").classList.add("show");
+}
+
+function useFood() {
+  if (S.items.food <= 0) {
+    toast("沒有野果了！");
+    return;
+  }
+
+  S.items.food--;
+  S.hunger = Math.min(100, S.hunger + 28);
+  S.hp = Math.min(100, S.hp + 5);
+
+  toast("🍎 吃下野果，恢復飽食度！");
+  say("你吃了一份野果。");
+
+  openInventory();
+  renderUI();
+}
+
+function useWater() {
+  if (S.items.water <= 0) {
+    toast("沒有淡水了！");
+    return;
+  }
+
+  S.items.water--;
+  S.thirst = Math.min(100, S.thirst + 35);
+
+  toast("💧 喝下淡水，恢復水分！");
+  say("你喝了一份淡水。");
+
+  openInventory();
+  renderUI();
+}
+
+function useHerb() {
+  if (S.items.herb <= 0) {
+    toast("沒有草藥了！");
+    return;
+  }
+
+  S.items.herb--;
+  S.hp = Math.min(100, S.hp + 22);
+
+  toast("🌿 使用草藥，恢復生命！");
+  say("你使用草藥治療傷口。");
+
+  openInventory();
+  renderUI();
+}
+
+function eatOrDrink() {
+  if (S.items.food > 0) {
+    useFood();
+  } else if (S.items.water > 0) {
+    useWater();
+  } else {
+    toast("背包裡沒有可以使用的食物或水！");
+  }
+}
+
+// ==========================================
+// 製作系統
+// ==========================================
+
+const recipes = [
+  {
+    id: "axe",
+    name: "石斧",
+    icon: "🪓",
+    description: "砍樹更有效率。",
+    cost: { wood: 2, stone: 2 }
+  },
+  {
+    id: "pickaxe",
+    name: "石鎬",
+    icon: "⛏️",
+    description: "挖掘礦石更有效率。",
+    cost: { wood: 2, stone: 3 }
+  },
+  {
+    id: "spear",
+    name: "木矛",
+    icon: "🔱",
+    description: "提升近戰攻擊力。",
+    cost: { wood: 3, vine: 2 }
+  },
+  {
+    id: "shelter",
+    name: "簡易營地",
+    icon: "⛺",
+    description: "睡覺時可以恢復更多生命。",
+    cost: { wood: 5, vine: 3 }
+  },
+  {
+    id: "signal",
+    name: "求救裝置",
+    icon: "📡",
+    description: "完成離開島嶼的關鍵道具。",
+    cost: { wood: 5, stone: 5, herb: 2 }
+  }
+];
+
+function canCraft(recipe) {
+  return Object.entries(recipe.cost).every(
+    ([id, amount]) => S.items[id] >= amount
+  );
+}
+
+function craftItem(id) {
+  const recipe = recipes.find(r => r.id === id);
+
+  if (!recipe) return;
+
+  if (!canCraft(recipe)) {
+    toast("材料不足，無法製作！");
+    return;
+  }
+
+  Object.entries(recipe.cost).forEach(([item, amount]) => {
+    S.items[item] -= amount;
+  });
+
+  S.items[id]++;
+
+  toast("🛠️ 成功製作：" + recipe.name);
+  say("你製作了" + recipe.name + "。");
+
+  renderQuickbar();
+  updateQuests();
+  openCraft();
+  renderUI();
+}
+
+function openCraft() {
+  if (!started) return;
+
+  activePanel = true;
+
+  const content = document.getElementById("panelContent");
+
+  let html = `
+    <h2>🛠️ 製作工作台</h2>
+    <p>使用收集到的材料製作生存工具。</p>
+  `;
+
+  recipes.forEach(recipe => {
+    const available = canCraft(recipe);
+
+    const costs = Object.entries(recipe.cost)
+      .map(([id, amount]) =>
+        `${itemInfo[id].icon} ${amount}`
+      ).join("　");
+
+    html += `
+      <div class="item" style="margin:8px 0;text-align:left">
+        <div style="font-size:24px">${recipe.icon} ${recipe.name}</div>
+        <p>${recipe.description}</p>
+        <small>材料需求：${costs}</small>
+        <div class="panelActions">
+          <button
+            ${available ? "" : "disabled"}
+            onclick="craftItem('${recipe.id}')"
+          >
+            ${available ? "製作" : "材料不足"}
+          </button>
+        </div>
+      </div>
+    `;
+  });
+
+  html += `
+    <div class="panelActions">
+      <button onclick="closePanel()">關閉</button>
+    </div>
+  `;
+
+  content.innerHTML = html;
+  document.getElementById("panel").classList.add("show");
+}
+
+// ==========================================
+// NPC 系統
+// ==========================================
+
+const npcData = {
+  "艾倫": {
+    icon: "🧑",
+    greeting: "嘿！你終於醒了。這座島看起來不太安全。",
+    options: [
+      {
+        label: "這裡是哪裡？",
+        reply: "這裡是無人島。海灘附近比較安全，但晚上森林會出現怪物。"
+      },
+      {
+        label: "我該怎麼生存？",
+        reply: "先收集木材和石頭，做出工具，再找淡水和食物。"
+      },
+      {
+        label: "有什麼可以幫忙的？",
+        reply: "如果你找到木材和石頭，就能做出第一把石斧。"
+      }
+    ]
+  },
+
+  "米雅": {
+    icon: "👩",
+    greeting: "你好！森林裡有很多可以利用的資源。",
+    options: [
+      {
+        label: "森林有什麼資源？",
+        reply: "你可以找到木材、藤蔓、野果和草藥。記得注意附近的野豬！"
+      },
+      {
+        label: "怎麼製作工具？",
+        reply: "收集足夠的材料後，打開製作選單就可以製作工具。"
+      },
+      {
+        label: "有沒有生存技巧？",
+        reply: "不要只顧著探索。每天都要注意飽食度和水分。"
+      }
+    ]
+  },
+
+  "羅伊": {
+    icon: "🧔",
+    greeting: "你找到這裡了？這些遺跡以前是探險隊的營地。",
+    options: [
+      {
+        label: "這裡有什麼？",
+        reply: "附近的物資箱可能還留有以前探險隊的物資。"
+      },
+      {
+        label: "怎麼離開島嶼？",
+        reply: "我聽說山頂有訊號台。只要修復它，也許就能發出求救訊號。"
+      },
+      {
+        label: "山頂怎麼去？",
+        reply: "穿過洞窟和遺跡就能抵達山頂，但最好先準備好武器。"
+      }
+    ]
+  },
+
+  "神祕女子": {
+    icon: "🧙",
+    greeting: "你終於來了……我等這一天很久了。",
+    options: [
+      {
+        label: "你是誰？",
+        reply: "我是曾經被困在這座島上的人。我知道離開的方法。"
+      },
+      {
+        label: "求救訊號在哪裡？",
+        reply: "山頂的訊號台已經損壞，你必須先製作求救裝置。"
+      },
+      {
+        label: "需要哪些材料？",
+        reply: "木材、石頭和草藥都不可少。準備好了就去修復訊號台吧。"
+      }
+    ]
+  }
+};
+
+let currentNPC = null;
+
+function openNpc(obj) {
+  const npc = npcData[obj.name];
+
+  if (!npc) return;
+
+  currentNPC = npc;
+  activePanel = true;
+
+  showNPCDialogue(npc.greeting);
+}
+
+function showNPCDialogue(message) {
+  const content = document.getElementById("panelContent");
+
+  let html = `
+    <div style="text-align:center;font-size:48px">
+      ${currentNPC.icon}
+    </div>
+    <h2 style="text-align:center">NPC 對話</h2>
+    <div style="
+      background:#fffaf0;
+      border:2px solid #d5bd91;
+      border-radius:14px;
+      padding:16px;
+      line-height:1.8;
+      min-height:85px;
+    ">
+      ${message}
+    </div>
+    <p>你想問什麼？</p>
+  `;
+
+  currentNPC.options.forEach((option, index) => {
+    html += `
+      <button
+        style="width:100%;margin:5px 0;text-align:left"
+        onclick="npcTalk(${index})"
+      >
+        💬 ${option.label}
+      </button>
+    `;
+  });
+
+  html += `
+    <div class="panelActions">
+      <button onclick="closePanel()">離開對話</button>
+    </div>
+  `;
+
+  content.innerHTML = html;
+  document.getElementById("panel").classList.add("show");
+
+  npcVoice();
+}
+
+function npcTalk(index) {
+  if (!currentNPC) return;
+
+  const option = currentNPC.options[index];
+
+  if (!option) return;
+
+  showNPCDialogue(option.reply);
+  say("NPC：" + option.reply);
+}
+
+// ==========================================
+// NPC 動森風格語音效果
+// ==========================================
+
+let audioContext = null;
+
+function npcVoice() {
+  try {
+    const AudioCtx = window.AudioContext ||
+      window.webkitAudioContext;
+
+    if (!AudioCtx) return;
+
+    if (!audioContext) {
+      audioContext = new AudioCtx();
+    }
+
+    if (audioContext.state === "suspended") {
+      audioContext.resume();
+    }
+
+    // 使用短促、隨機音高的電子音
+    // 模擬動物森友會風格的角色語音
+    const notes = 5;
+
+    for (let i = 0; i < notes; i++) {
+      const osc = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+
+      const start = audioContext.currentTime + i * .055;
+
+      osc.type = "sine";
+      osc.frequency.value = 420 + Math.random() * 420;
+
+      gain.gain.setValueAtTime(.0001, start);
+      gain.gain.exponentialRampToValueAtTime(.045, start + .01);
+      gain.gain.exponentialRampToValueAtTime(.0001, start + .045);
+
+      osc.connect(gain);
+      gain.connect(audioContext.destination);
+
+      osc.start(start);
+      osc.stop(start + .05);
+    }
+  } catch (e) {
+    console.warn("NPC 音效無法播放", e);
+  }
+}
+
+// ==========================================
+// 山頂訊號台
+// ==========================================
+
+function openSummit() {
+  activePanel = true;
+
+  const content = document.getElementById("panelContent");
+
+  const hasSignal = S.items.signal > 0;
+
+  content.innerHTML = `
+    <div style="font-size:50px;text-align:center">📡</div>
+    <h2 style="text-align:center">山頂訊號台</h2>
+    <p>
+      你終於來到島嶼最高處。<br>
+      眼前的訊號台已經損壞。
+    </p>
+    <p>需要一個求救裝置才能啟動。</p>
+    <div class="panelActions">
+      <button
+        ${hasSignal ? "" : "disabled"}
+        onclick="activateSignal()"
+      >
+        ${hasSignal ? "啟動求救訊號" : "尚未準備求救裝置"}
+      </button>
+      <button onclick="closePanel()">離開</button>
+    </div>
+  `;
+
+  document.getElementById("panel").classList.add("show");
+}
+
+function activateSignal() {
+  if (S.items.signal <= 0) {
+    toast("你還沒有求救裝置！");
+    return;
+  }
+
+  S.items.signal--;
+  S.flags.peak = true;
+  S.flags.rescued = true;
+
+  say("求救訊號成功發送！");
+  toast("📡 求救訊號已成功發送！");
+
+  closePanel();
+  finish(true);
+}
+
+// ==========================================
+// 任務系統
+// ==========================================
+
+const questList = [
+  {
+    id: "wood",
+    title: "收集 5 個木材",
+    check: () => S.items.wood >= 5
+  },
+  {
+    id: "water",
+    title: "取得 2 份淡水",
+    check: () => S.items.water >= 2
+  },
+  {
+    id: "shelter",
+    title: "製作簡易營地",
+    check: () => S.items.shelter >= 1
+  },
+  {
+    id: "explore",
+    title: "探索全部六個區域",
+    check: () => S.explored.length >= 6
+  },
+  {
+    id: "signal",
+    title: "製作求救裝置",
+    check: () => S.items.signal >= 1
+  }
+];
+
+function updateQuests() {
+  questList.forEach(quest => {
+    const completed = quest.check();
+
+    if (completed && !S.quests[quest.id]) {
+      S.quests[quest.id] = true;
+      toast("⭐ 任務完成：" + quest.title);
+      say("完成任務：" + quest.title);
+    }
+  });
+}
+
+// ==========================================
+// 每日睡眠
+// ==========================================
+
+function sleepDay() {
+  if (currentRegion() !== "beach") {
+    toast("只能在海灘營地休息！");
+    return;
+  }
+
+  if (S.items.shelter <= 0) {
+    toast("先製作簡易營地才能休息！");
+    return;
+  }
+
+  S.day++;
+
+  if (S.day > 7) {
+    gameOver();
+    return;
+  }
+
+  S.hour = 8;
+  S.minute = 0;
+
+  S.hp = Math.min(100, S.hp + 35);
+  S.stamina = 100;
+  S.hunger = Math.max(0, S.hunger - 10);
+  S.thirst = Math.max(0, S.thirst - 12);
+
+  toast("🌙 休息完成！迎接新的一天。");
+  say("你在簡易營地休息了一晚。");
+
+  closePanel();
+  renderUI();
+}
+
+// ==========================================
+// 關閉面板
+// ==========================================
+
+function closePanel() {
+  activePanel = false;
+  document.getElementById("panel").classList.remove("show");
+}
+
+// ==========================================
+// 操作說明
+// ==========================================
+
+function toggleHelp() {
+  activePanel = true;
+
+  document.getElementById("panelContent").innerHTML = `
+    <h2>📖 冒險操作指南</h2>
+    <div class="item" style="text-align:left;line-height:2">
+      <b>移動</b>：W A S D 或方向鍵<br>
+      <b>奔跑</b>：Shift 或 Ctrl<br>
+      <b>互動</b>：E<br>
+      <b>攻擊</b>：J<br>
+      <b>閃避</b>：Space<br>
+      <b>工具切換</b>：數字 1～4<br>
+      <b>背包</b>：I<br>
+      <b>地圖</b>：M<br>
+      <b>關閉面板</b>：Esc
+    </div>
+    <div class="panelActions">
+      <button onclick="closePanel()">知道了</button>
+    </div>
+  `;
+
+  document.getElementById("panel").classList.add("show");
+}
+
+  
+<!-- ==================== LAST CAMP P1｜PART 6 START ==================== -->
+
+<script>
+/* =====================================================
+   1. P1 遊戲狀態與畫面工具
+===================================================== */
+
+let p1GameStarted = false;
+let p1GameEnded = false;
+let p1LastFrame = 0;
+
+function p1Get(...ids) {
+    for (const id of ids) {
+        const el = document.getElementById(id);
+        if (el) return el;
+    }
+    return null;
+}
+
+function p1SetText(ids, value) {
+    const el = p1Get(...ids);
+    if (el) el.textContent = value;
+}
+
+function p1SetBar(ids, value, max = 100) {
+    const el = p1Get(...ids);
+    if (!el) return;
+
+    const percent = Math.max(0, Math.min(100, (value / max) * 100));
+    el.style.width = percent + "%";
+}
+
+function p1ShowPanel(title, html) {
+    const panel = p1Get("panel", "gamePanel", "modalPanel");
+    const titleEl = p1Get("panelTitle", "modalTitle");
+    const bodyEl = p1Get("panelBody", "panelContent", "modalBody");
+
+    if (titleEl) titleEl.textContent = title;
+    if (bodyEl) bodyEl.innerHTML = html;
+
+    if (panel) {
+        panel.style.display = "flex";
+        panel.classList.add("active", "show");
+    }
+
+    if (typeof activePanel !== "undefined") {
+        activePanel = true;
+    }
+}
+
+function p1HidePanel() {
+    const panel = p1Get("panel", "gamePanel", "modalPanel");
+
+    if (panel) {
+        panel.style.display = "none";
+        panel.classList.remove("active", "show");
+    }
+
+    if (typeof activePanel !== "undefined") {
+        activePanel = false;
+    }
+}
+
+function p1Escape(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[char]);
+}
+
+
+/* =====================================================
+   2. HUD 狀態顯示
+===================================================== */
+
+function renderUI() {
+    if (!S) return;
+
+    p1SetText(["dayText", "dayLabel", "day"], "第 " + S.day + " 天");
+
+    const hour = Math.floor(S.hour ?? 8);
+    const minute = Math.floor(S.minute ?? 0);
+
+    p1SetText(
+        ["timeText", "timeLabel", "clock"],
+        String(hour).padStart(2, "0") + ":" +
+        String(minute).padStart(2, "0")
+    );
+
+    const regionNames = {
+        beach: "陽光海灘",
+        forest: "迷霧森林",
+        lake: "靜謐湖泊",
+        cave: "幽暗洞穴",
+        ruins: "古代遺跡",
+        mountain: "風嘯山頂"
+    };
+
+    const regionName = regionNames[S.scene] || "未知區域";
+
+    p1SetText(
+        ["regionText", "regionLabel", "locationText"],
+        regionName
+    );
+
+    p1SetBar(["hpFill", "healthFill", "hpBar"], S.hp);
+    p1SetBar(["hungerFill", "foodFill", "hungerBar"], S.hunger);
+    p1SetBar(["thirstFill", "waterFill", "thirstBar"], S.thirst);
+    p1SetBar(["staminaFill", "energyFill", "staminaBar"], S.stamina);
+
+    p1SetText(["hpValue", "healthValue"], Math.ceil(S.hp));
+    p1SetText(["hungerValue"], Math.ceil(S.hunger));
+    p1SetText(["thirstValue"], Math.ceil(S.thirst));
+    p1SetText(["staminaValue"], Math.ceil(S.stamina));
+
+    if (typeof renderQuickbar === "function") {
+        renderQuickbar();
+    }
+
+    const hint = p1Get("hint", "gameHint", "actionHint");
+
+    if (hint && p1GameStarted && !p1GameEnded) {
+        const target = typeof nearestObject === "function"
+            ? nearestObject(110)
+            : null;
+
+        if (target) {
+            hint.textContent = "按 E 與附近物件互動";
+        } else {
+            hint.textContent = "WASD 移動・Shift 奔跑・Space 攻擊・E 互動";
+        }
+    }
+}
+
+
+/* =====================================================
+   3. 六大區域地圖
+===================================================== */
+
+function openMap() {
+    const areas = [
+        {
+            id: "beach",
+            name: "陽光海灘",
+            icon: "🏖️",
+            description: "最初的營地，可以休息、整理物資。"
+        },
+        {
+            id: "forest",
+            name: "迷霧森林",
+            icon: "🌲",
+            description: "收集木材、植物，也要小心野獸。"
+        },
+        {
+            id: "lake",
+            name: "靜謐湖泊",
+            icon: "🌊",
+            description: "尋找水源，補充生存所需。"
+        },
+        {
+            id: "cave",
+            name: "幽暗洞穴",
+            icon: "⛏️",
+            description: "探索礦物與地下資源，注意洞穴生物。"
+        },
+        {
+            id: "ruins",
+            name: "古代遺跡",
+            icon: "🏛️",
+            description: "尋找古代線索，揭開荒島的秘密。"
+        },
+        {
+            id: "mountain",
+            name: "風嘯山頂",
+            icon: "⛰️",
+            description: "抵達高處，尋找能夠發送求救訊號的地方。"
+        }
+    ];
+
+    const cards = areas.map(area => {
+        const current = S.scene === area.id;
+
+        return `
+            <div class="map-area-card"
+                 style="
+                    padding:14px;
+                    margin:8px 0;
+                    border:1px solid ${current ? "#e4b96d" : "#ffffff30"};
+                    border-radius:14px;
+                    background:${current ? "#e4b96d22" : "#ffffff0b"};
+                 ">
+                <div style="font-size:20px;">
+                    ${area.icon} <b>${area.name}</b>
+                    ${current ? '<span style="color:#e4b96d;">・目前位置</span>' : ""}
+                </div>
+                <div style="font-size:13px;opacity:.8;margin-top:6px;">
+                    ${area.description}
+                </div>
+            </div>
+        `;
+    }).join("");
+
+    const canRest =
+        S.scene === "beach" &&
+        (S.items.shelter || 0) > 0;
+
+    p1ShowPanel("🗺️ 荒島探索地圖", `
+        <p style="opacity:.8;">
+            這座島嶼共有六個主要區域，探索不同地點，
+            收集資源並逐步找到離開荒島的方法。
+        </p>
+
+        <div style="
+            display:grid;
+            grid-template-columns:repeat(2,minmax(0,1fr));
+            gap:8px;
+        ">
+            ${cards}
+        </div>
+
+        <div style="
+            margin-top:14px;
+            padding:12px;
+            border-radius:12px;
+            background:#ffffff0b;
+        ">
+            <b>目前所在區域：</b>${p1Escape(
+                areas.find(a => a.id === S.scene)?.name || "未知區域"
+            )}
+        </div>
+
+        ${
+            canRest
+            ? `<button class="panel-action" onclick="sleepDay();">
+                🛏️ 回營地休息，進入隔天
+               </button>`
+            : `<p style="font-size:12px;opacity:.65;margin-top:12px;">
+                建立避難所後，回到海灘營地便可以休息。
+               </p>`
+        }
+
+        <button class="panel-action" onclick="openJournal();">
+            📖 查看生存日誌
+        </button>
+    `);
+}
+
+
+/* =====================================================
+   4. 生存日誌與任務紀錄
+===================================================== */
+
+function openJournal() {
+    let questHTML = "";
+
+    if (Array.isArray(S.quests)) {
+        questHTML = S.quests.map((quest, index) => {
+            const title = typeof quest === "string"
+                ? quest
+                : quest.title || quest.name || "未知任務";
+
+            const done = typeof quest === "object" &&
+                (quest.done || quest.completed);
+
+            return `
+                <div style="
+                    padding:10px;
+                    margin:7px 0;
+                    border-radius:10px;
+                    background:#ffffff0b;
+                ">
+                    ${done ? "✅" : "📌"} ${p1Escape(title)}
+                </div>
+            `;
+        }).join("");
+    } else if (S.quests && typeof S.quests === "object") {
+        questHTML = Object.entries(S.quests).map(([key, value]) => `
+            <div style="
+                padding:10px;
+                margin:7px 0;
+                border-radius:10px;
+                background:#ffffff0b;
+            ">
+                ${value ? "✅" : "📌"} ${p1Escape(key)}
+            </div>
+        `).join("");
+    }
+
+    if (!questHTML) {
+        questHTML = `
+            <p style="opacity:.7;">
+                目前還沒有任務紀錄，繼續探索島嶼吧！
+            </p>
+        `;
+    }
+
+    const itemRows = Object.entries(S.items || {}).map(([key, value]) => `
+        <div style="
+            display:flex;
+            justify-content:space-between;
+            padding:7px 0;
+            border-bottom:1px solid #ffffff18;
+        ">
+            <span>${p1Escape(itemInfo?.[key]?.name || key)}</span>
+            <b>${p1Escape(value)}</b>
+        </div>
+    `).join("");
+
+    p1ShowPanel("📖 生存日誌", `
+        <h3>📌 任務紀錄</h3>
+        ${questHTML}
+
+        <h3 style="margin-top:18px;">🎒 目前物資</h3>
+        ${itemRows || '<p>目前沒有物資。</p>'}
+
+        <h3 style="margin-top:18px;">🌴 生存進度</h3>
+        <p>生存天數：第 ${S.day} 天</p>
+        <p>目前位置：${p1Escape(S.scene)}</p>
+
+        <button class="panel-action" onclick="openMap();">
+            🗺️ 返回探索地圖
+        </button>
+    `);
+}
+
+
+/* =====================================================
+   5. 遊戲勝利與失敗結算
+===================================================== */
+
+function finishGame(win) {
+    if (p1GameEnded) return;
+
+    p1GameEnded = true;
+    p1HidePanel();
+
+    const panel = p1Get("panel", "gamePanel", "modalPanel");
+    const titleEl = p1Get("panelTitle", "modalTitle");
+    const bodyEl = p1Get("panelBody", "panelContent", "modalBody");
+
+    if (titleEl) {
+        titleEl.textContent = win
+            ? "🎉 成功離開荒島！"
+            : "🌧️ 生存挑戰結束";
+    }
+
+    if (bodyEl) {
+        bodyEl.innerHTML = win
+            ? `
+                <div style="text-align:center;padding:18px 8px;">
+                    <div style="font-size:54px;">🚁</div>
+                    <h2>你成功發出求救訊號了！</h2>
+                    <p>
+                        經過一段時間的探索、收集與冒險，
+                        你終於找到了離開荒島的方法。
+                    </p>
+                    <p>生存天數：第 ${S.day} 天</p>
+                    <p>這趟荒島冒險，終於畫下句點。</p>
+                    <button class="panel-action"
+                        onclick="location.reload();">
+                        🔄 再玩一次
+                    </button>
+                </div>
+            `
+            : `
+                <div style="text-align:center;padding:18px 8px;">
+                    <div style="font-size:54px;">🏕️</div>
+                    <h2>這次的冒險結束了</h2>
+                    <p>
+                        荒島的生存並不容易。
+                        下次記得留意體力、飢餓與水分，
+                        也要準備足夠的物資。
+                    </p>
+                    <p>本次生存：第 ${S.day} 天</p>
+                    <button class="panel-action"
+                        onclick="location.reload();">
+                        🔄 重新挑戰
+                    </button>
+                </div>
+            `;
+    }
+
+    if (panel) {
+        panel.style.display = "flex";
+        panel.classList.add("active", "show");
+    }
+
+    if (typeof activePanel !== "undefined") {
+        activePanel = true;
+    }
+}
+
+function gameOver() {
+    finishGame(false);
+}
+
+
+/* =====================================================
+   6. 覆寫主更新函式：整合所有遊戲系統
+===================================================== */
+
+function updateGame(dt) {
+    if (!p1GameStarted || p1GameEnded) return;
+
+    updateMovement(dt);
+    updateDodge(dt);
+    updateAttack(dt);
+
+    // P1 整合：採集動作也要進入每一幀更新
+    if (typeof updateGathering === "function") {
+        updateGathering(dt);
+    }
+
+    updateEnemies(dt);
+    updateSurvival(dt);
+
+    if (typeof updateQuests === "function") {
+        updateQuests();
+    }
+
+    if (typeof updateEffects === "function") {
+        updateEffects(dt);
+    }
+
+    updateCamera();
+    renderUI();
+}
+
+
+/* =====================================================
+   7. 開始遊戲與主迴圈
+===================================================== */
+
+function begin() {
+    if (p1GameStarted) return;
+
+    p1GameStarted = true;
+    p1GameEnded = false;
+
+    const startScreen = p1Get(
+        "startScreen",
+        "start-screen",
+        "introScreen"
+    );
+
+    if (startScreen) {
+        startScreen.style.display = "none";
+    }
+
+    p1HidePanel();
+    updateCamera();
+    renderUI();
+
+    if (typeof toast === "function") {
+        toast("🏝️ 荒島冒險開始！先探索附近環境吧！");
+    }
+
+    p1LastFrame = 0;
+}
+
+function p1GameLoop(timestamp) {
+    const dt = p1LastFrame
+        ? Math.min((timestamp - p1LastFrame) / 1000, 0.05)
+        : 0.016;
+
+    p1LastFrame = timestamp;
+
+    if (p1GameStarted && !p1GameEnded) {
+        updateGame(dt);
+    }
+
+    if (typeof draw === "function") {
+        draw();
+    }
+
+    requestAnimationFrame(p1GameLoop);
+}
+
+
+/* =====================================================
+   8. 按鈕與快捷鍵綁定
+===================================================== */
+
+// 讓 HTML 按鈕可以直接呼叫
+window.begin = begin;
+window.openMap = openMap;
+window.openJournal = openJournal;
+window.gameOver = gameOver;
+window.finishGame = finishGame;
+
+// 地圖按鈕
+const p1MapButton = p1Get("mapBtn", "mapButton", "openMapBtn");
+if (p1MapButton) {
+    p1MapButton.addEventListener("click", openMap);
+}
+
+// 開始按鈕
+const p1StartButton = p1Get(
+    "startBtn",
+    "startButton",
+    "beginBtn"
+);
+
+if (p1StartButton) {
+    p1StartButton.addEventListener("click", begin);
+}
+
+// 遊戲啟動
+renderUI();
+requestAnimationFrame(p1GameLoop);
+
+/* ==================== LAST CAMP P1｜PART 6 END ==================== */
+
+</script>
+</body>
+</html>
