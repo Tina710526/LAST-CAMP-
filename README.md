@@ -1,23 +1,23 @@
 # LAST CAMP｜荒島七日生存計畫
-第一版可操作原型，包含 P01～P09 九個介面與 Colab 核心玩法。
 
-- `last_camp_prototype.html`：完整前端互動原型，可直接瀏覽器開啟。
-- `notebooks/LAST_CAMP_Colab.ipynb`：Google Colab + Gradio 核心玩法。
-- `src/game_engine.py`：可獨立使用的 Python 遊戲引擎。
+## 目前版本：2D 生存冒險原型
 
-P01 開始畫面、P02 角色設定、P03 生存營地、P04 探索地圖、P05 背包、P06 製作台、P07 事件日誌、P08 NPC 對話、P09 結局。
+開啟 `last_camp_prototype.html` 即可遊玩（建議使用桌面版 Chrome / Edge）。
 
-## Colab
-上傳 notebook 至 Google Colab，執行「執行階段 → 全部執行」，最後點選 Gradio 分享連結。
+### 操作方式
+- WASD 或方向鍵：移動角色
+- E：與附近物件、資源、NPC 或場景入口互動
+- I：開啟背包
+- 畫面按鈕：背包、製作、日誌、過夜及生存操作
 
-## GitHub Pages
-將 HTML 檔改名為 `index.html` 放在 GitHub Pages 專案根目錄。GitHub Pages 只託管靜態網站；Python/Gradio 後端需在 Colab 或 Hugging Face Spaces 執行。
+### 遊戲內容
+- 俯視角 Canvas 2D 場景與角色移動
+- 海灘、森林、淡水湖、洞窟、廢棄營地、山頂等區域
+- 靠近資源後手動採集，採集會消耗體力
+- 飢餓、口渴、生命、體力與七日生存時間
+- 背包、物品使用、工具與求救訊號製作
+- NPC 按鈕式對話、逐字顯示與 Web Audio 擬聲
+- 需先製作求救訊號架並抵達山頂，才能完成救援
 
-## 目前限制
-NPC 聲音使用瀏覽器 Web Audio 合成短促電子擬聲，不是真人配音，也不複製動森音源。這是第一版課堂原型；AI 指令分類模型、完整美術、存檔和更深入劇情可在下一階段補上。
-
-## 本輪測試修正
-- 修正 P06 製作配方按鈕的參數產生錯誤，避免製作台初始化時 JavaScript 中斷。
-- 角色專長選擇會即時更新顯示。
-- 無論先製作求救信號架或先到信號山頂，只要兩項條件完成就會觸發獲救結局。
-- Python 引擎補上獲救狀態與結局判斷。
+### 注意
+這是可操作的前端遊戲原型。NPC 語音目前為瀏覽器即時合成的短音效，不是正式配音；畫面素材目前由 Canvas 幾何圖形與 emoji 組成，尚未換成完整像素美術素材。Colab AI 任務生成與本版即時遊戲狀態尚未串接，後續需整合。
