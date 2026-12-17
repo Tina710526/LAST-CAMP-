@@ -457,10 +457,10 @@ const H = canvas.height;
 ctx.imageSmoothingEnabled = false;
 
 const playerSheet = new Image();
-playerSheet.src = "assets/player_spritesheet.png";
+playerSheet.src = "player_spritesheet.png";
 
 const islandArt = new Image();
-islandArt.src = "assets/island_tileset.png";
+islandArt.src = "island_tileset.png";
 
 function sprite(sx,sy,sw,sh,x,y,w,h) {
   if (islandArt.complete && islandArt.naturalWidth) {
@@ -1844,6 +1844,493 @@ function finish(win) {
 /* =========================================
    24. 初始化
 ========================================= */
+
+
+/* =====================================================
+   LAST CAMP UPGRADE
+   角色動畫・採集特效・場景互動・環境動態
+   請放在原始程式 renderUI(); draw(); 之前
+===================================================== */
+
+// ---------- 1. 動畫狀態 ----------
+
+let upgradeClock = 0;
+let ambientParticles = [];
+let rewardTexts = [];
+let lastImpactAction = "";
+let lastImpactFrame = -1;
+
+const originalDrawPlayer = drawPlayer;
+const originalDrawObject = drawObject;
+const originalFinishHarvest = finishHarvest;
+
+const randomBetween = (min, max) =>
+  min + Math.random() * (max - min);
+
+
+// ---------- 2. 浮動文字 ----------
+
+function addRewardText(x, y, text, color = "#fff1a8") {
+  rewardTexts.push({
+    x, y, text, color,
+    life: 55,
+    maxLife: 55
+  });
+}
+
+
+// ---------- 3. 採集撞擊粒子 ----------
+
+function spawnImpactEffect(x, y, type) {
+  const palettes = {
+    wood: ["#e7b36b", "#a96e3e", "#fff0bf"],
+    stone: ["#e2e8df", "#929e96", "#ffffff"],
+    food: ["#f48d76", "#f5c16d", "#fff0bd"],
+    herb: ["#a8d17d", "#6d9f5e", "#e6f0b5"],
+    water: ["#d7ffff", "#79d9e4", "#ffffff"],
+    vine: ["#d9cb83", "#92a965", "#f5edc0"]
+  };
+
+  const colors = palettes[type] || palettes.wood;
+
+  for (let i = 0; i < 18; i++) {
+    particles.push({
+      x: x + randomBetween(-10, 10),
+      y: y + randomBetween(-8, 8),
+      vx: randomBetween(-3.8, 3.8),
+      vy: randomBetween(-4.5, -0.8),
+      life: randomBetween(20, 38),
+      color: colors[i % colors.length],
+      size: randomBetween(2, 5)
+    });
+  }
+
+  // 中心撞擊閃光
+  for (let i = 0; i < 5; i++) {
+    particles.push({
+      x, y,
+      vx: randomBetween(-2, 2),
+      vy: randomBetween(-2, 2),
+      life: 12,
+      color: "#fff7d0",
+      size: 4
+    });
+  }
+}
+
+
+// ---------- 4. 採集完成額外回饋 ----------
+
+finishHarvest = function () {
+  if (!playerAction) return;
+
+  const target = (objects[S.scene] || []).find(
+    o => o.id === playerAction.id && o.active
+  );
+
+  if (target) {
+    const amount =
+      target.value +
+      (
+        S.skill === "採集達人" &&
+        ["wood", "food", "herb"].includes(target.type)
+          ? 1 : 0
+      );
+
+    addRewardText(
+      target.x,
+      target.y - 42,
+      `+${amount} ${itemNames[target.type]}`
+    );
+
+    spawnImpactEffect(
+      target.x,
+      target.y - 12,
+      target.type
+    );
+  }
+
+  originalFinishHarvest();
+};
+
+
+// ---------- 5. 場景環境粒子 ----------
+
+function updateAmbientEffects(dt) {
+  upgradeClock += dt;
+
+  // 環境粒子移動
+  for (const p of ambientParticles) {
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.life -= dt;
+  }
+
+  ambientParticles = ambientParticles.filter(
+    p => p.life > 0
+  );
+
+  // 浮動文字
+  for (const t of rewardTexts) {
+    t.y -= 0.65 * dt;
+    t.life -= dt;
+  }
+
+  rewardTexts = rewardTexts.filter(
+    t => t.life > 0
+  );
+
+  // 限制粒子數量，避免影響效能
+  if (
+    ambientParticles.length < 45 &&
+    Math.random() < 0.12 * dt
+  ) {
+    let color = "#dcebc9";
+
+    if (S.scene === "lake") color = "#d8ffff";
+    if (S.scene === "cave") color = "#c4d0c4";
+    if (S.scene === "mountain") color = "#fff0c8";
+
+    ambientParticles.push({
+      x: cameraX + randomBetween(0, W),
+      y: cameraY + randomBetween(0, H),
+      vx: randomBetween(-0.3, 0.3),
+      vy: randomBetween(-0.35, -0.08),
+      life: randomBetween(70, 150),
+      color,
+      size: randomBetween(1, 3)
+    });
+  }
+}
+
+
+// ---------- 6. 環境粒子繪製 ----------
+
+function drawAmbientEffects() {
+  ctx.save();
+
+  for (const p of ambientParticles) {
+    ctx.globalAlpha = Math.min(0.7, p.life / 30);
+    pixelRect(p.x, p.y, p.size, p.size, p.color);
+  }
+
+  ctx.globalAlpha = 1;
+
+  // 採集獎勵浮字
+  for (const t of rewardTexts) {
+    ctx.globalAlpha = Math.min(1, t.life / 12);
+
+    ctx.font = "bold 16px sans-serif";
+    ctx.textAlign = "center";
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#29443b";
+
+    ctx.strokeText(t.text, t.x, t.y);
+
+    ctx.fillStyle = t.color;
+    ctx.fillText(t.text, t.x, t.y);
+  }
+
+  ctx.restore();
+}
+
+
+// ---------- 7. 湖面波紋 ----------
+
+function drawWaterAnimation() {
+  const lake = regionOffsets.lake;
+
+  ctx.save();
+
+  for (let i = 0; i < 5; i++) {
+    const phase = upgradeClock * 0.035 + i * 1.4;
+
+    const x = lake.x + 480 + Math.sin(phase) * 95;
+    const y = lake.y + 265 + Math.cos(phase * 0.8) * 55;
+
+    ctx.globalAlpha = 0.25 + Math.sin(phase) * 0.12;
+    ctx.strokeStyle = "#d9fff1";
+    ctx.lineWidth = 2;
+
+    ctx.beginPath();
+
+    ctx.ellipse(
+      x,
+      y,
+      12 + (Math.sin(phase) + 1) * 8,
+      4 + (Math.sin(phase) + 1) * 3,
+      0, 0, Math.PI * 2
+    );
+
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+
+// ---------- 8. 附近物件互動提示 ----------
+
+drawObject = function (o) {
+  const near = nearest();
+  const selected = near && near.id === o.id;
+
+  const bob = Math.sin(
+    upgradeClock * 0.07 + o.x * 0.01
+  ) * 1.5;
+
+  ctx.save();
+
+  // 靠近物件時出現呼吸光圈
+  if (selected) {
+    const pulse = Math.sin(upgradeClock * 0.12);
+
+    ctx.globalAlpha = 0.5 + pulse * 0.2;
+    ctx.strokeStyle = "#fff0a4";
+    ctx.lineWidth = 3;
+
+    ctx.beginPath();
+
+    ctx.ellipse(
+      o.x,
+      o.y + 9,
+      31 + pulse * 4,
+      13 + pulse * 2,
+      0, 0, Math.PI * 2
+    );
+
+    ctx.stroke();
+  }
+
+  ctx.restore();
+
+  // 使用原始物件繪製函式
+  ctx.save();
+  ctx.translate(0, bob);
+  originalDrawObject(o);
+  ctx.restore();
+};
+
+
+// ---------- 9. 角色動畫 ----------
+
+drawPlayer = function () {
+  const x = S.x;
+  const y = S.y;
+
+  const moving =
+    Object.values(keys).some(v => v === true);
+
+  const idle = !moving && !playerAction;
+
+  const bob = idle
+    ? Math.sin(upgradeClock * 0.055) * 2
+    : moving
+      ? Math.sin(upgradeClock * 0.2) * 2.5
+      : 0;
+
+  ctx.save();
+
+  // 角色腳下陰影
+  ctx.fillStyle = "#20382d55";
+  ctx.beginPath();
+
+  ctx.ellipse(
+    x,
+    y + 3,
+    19,
+    7,
+    0,
+    0,
+    Math.PI * 2
+  );
+
+  ctx.fill();
+
+  // 原始角色圖片動畫
+  if (
+    playerSheet.complete &&
+    playerSheet.naturalWidth >= 256 &&
+    playerSheet.naturalHeight >= 384
+  ) {
+    const frame = playerAction
+      ? Math.min(3, playerAction.frame || 0)
+      : moving
+        ? playerFrame
+        : 0;
+
+    const sx = frame * 256;
+    const sy = playerDir * 384;
+
+    ctx.imageSmoothingEnabled = false;
+
+    ctx.drawImage(
+      playerSheet,
+      sx, sy,
+      256, 384,
+      x - 36,
+      y - 91 + bob,
+      72, 108
+    );
+  } else {
+    // 沒有圖片時的像素角色替代動畫
+    const lean = playerAction
+      ? Math.sin(
+          playerAction.elapsed /
+          playerAction.duration * Math.PI
+        ) * 3
+      : 0;
+
+    pixelRect(x - 10 + lean, y - 25 + bob, 20, 34, "#47785f");
+    pixelRect(x - 9 + lean, y - 42 + bob, 18, 18, "#e9b991");
+    pixelRect(x - 12 + lean, y - 45 + bob, 24, 7, "#584538");
+
+    // 背包
+    pixelRect(x + 7 + lean, y - 22 + bob, 9, 13, "#b87949");
+    pixelRect(x + 8 + lean, y - 20 + bob, 7, 8, "#e2b77a");
+
+    // 腳步動態
+    if (moving) {
+      const step = Math.sin(upgradeClock * 0.24) * 3;
+
+      pixelRect(x - 9, y + 5 + step, 7, 5, "#574b3d");
+      pixelRect(x + 3, y + 5 - step, 7, 5, "#574b3d");
+    }
+  }
+
+  // 採集工具揮動動畫
+  if (playerAction && playerAction.type === "harvest") {
+    const p = Math.min(
+      1,
+      playerAction.elapsed / playerAction.duration
+    );
+
+    const angle = -1.3 + p * 2.5;
+
+    ctx.save();
+
+    ctx.translate(x + 17, y - 48 + bob);
+    ctx.rotate(angle);
+
+    pixelRect(-2, -2, 6, 34, "#805a38");
+    pixelRect(-13, -10, 26, 10, "#aeb8ad");
+
+    ctx.restore();
+
+    // 撞擊時只觸發一次
+    if (
+      playerAction.frame === 2 &&
+      lastImpactAction !== playerAction.id
+    ) {
+      const target = (objects[S.scene] || []).find(
+        o => o.id === playerAction.id
+      );
+
+      if (target) {
+        spawnImpactEffect(
+          target.x,
+          target.y - 12,
+          target.type
+        );
+      }
+
+      lastImpactAction = playerAction.id;
+    }
+  } else {
+    lastImpactAction = "";
+  }
+
+  ctx.restore();
+};
+
+
+// ---------- 10. 強化世界繪製 ----------
+
+draw = function () {
+  ctx.clearRect(0, 0, W, H);
+
+  updateCamera();
+
+  ctx.save();
+  ctx.translate(-cameraX, -cameraY);
+
+  // 六個區域地面
+  for (const [scene, offset] of Object.entries(regionOffsets)) {
+    drawGround(scene, offset);
+  }
+
+  drawSpecialScenery();
+
+  // 湖面動態
+  drawWaterAnimation();
+
+  // 可互動物件
+  for (const scene of Object.keys(objects)) {
+    for (const o of objects[scene]) {
+      if (o.active) drawObject(o);
+    }
+  }
+
+  // 粒子與角色
+  drawParticles(1);
+  drawAmbientEffects();
+  drawPlayer();
+
+  ctx.restore();
+
+  drawMinimap();
+};
+
+
+// ---------- 11. 更新動畫時間 ----------
+
+const originalLoop = loop;
+
+loop = function (t) {
+  if (!started) return;
+
+  const dt = Math.min((t - lastTime) / 16 || 1, 2);
+  lastTime = t;
+
+  if (!activePanel && !ended) {
+    updateAmbientEffects(dt);
+  }
+
+  // 呼叫原始遊戲迴圈
+  originalLoop(t);
+};
+
+
+// ---------- 12. 開始時重設動畫狀態 ----------
+
+const originalBegin = begin;
+
+begin = function () {
+  upgradeClock = 0;
+  ambientParticles = [];
+  rewardTexts = [];
+  lastImpactAction = "";
+
+  originalBegin();
+};
+
+
+// ---------- 13. 圖片載入錯誤提示 ----------
+
+playerSheet.onerror = function () {
+  console.warn(
+    "找不到 player_spritesheet.png，將使用像素角色替代動畫。"
+  );
+};
+
+islandArt.onerror = function () {
+  console.warn(
+    "找不到 island_tileset.png，將使用程式繪製場景。"
+  );
+};
+
+console.log("LAST CAMP 動畫升級系統已載入！");
+
 
 renderUI();
 draw();
