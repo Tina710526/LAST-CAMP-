@@ -3156,6 +3156,10 @@ function begin() {
     p1GameStarted = true;
     p1GameEnded = false;
 
+    // 同步舊版遊戲狀態
+    started = true;
+    ended = false;
+
     const startScreen = p1Get(
         "startScreen",
         "start-screen",
