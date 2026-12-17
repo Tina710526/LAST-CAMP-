@@ -2493,60 +2493,75 @@ function openNpc(obj) {
   showNPCDialogue(npc.greeting);
 }
 
+
+
 function showNPCDialogue(message) {
-  const content = document.getElementById("panelContent");
+    if (!currentNPC) return;
 
-  let html = `
-    <div style="text-align:center;font-size:48px">
-      ${currentNPC.icon}
-    </div>
-    <h2 style="text-align:center">NPC 對話</h2>
-    <div style="
-      background:#fffaf0;
-      border:2px solid #d5bd91;
-      border-radius:14px;
-      padding:16px;
-      line-height:1.8;
-      min-height:85px;
-    ">
-      ${message}
-    </div>
-    <p>你想問什麼？</p>
-  `;
+    let html = `
+        <div style="text-align:center;font-size:48px">
+            ${currentNPC.icon || "🧑"}
+        </div>
 
-  currentNPC.options.forEach((option, index) => {
-    html += `
-      <button
-        style="width:100%;margin:5px 0;text-align:left"
-        onclick="npcTalk(${index})"
-      >
-        💬 ${option.label}
-      </button>
+        <h2 style="text-align:center">
+            ${currentNPC.name || "島上居民"}
+        </h2>
+
+        <div style="
+            background:#fffaf0;
+            border:2px solid #d5bd91;
+            border-radius:14px;
+            padding:16px;
+            line-height:1.8;
+            min-height:85px;
+            color:#543d30;
+        ">
+            ${message || currentNPC.greeting}
+        </div>
+
+        <p>你想問什麼？</p>
     `;
-  });
 
-  html += `
-    <div class="panelActions">
-      <button onclick="closePanel()">離開對話</button>
-    </div>
-  `;
+    (currentNPC.options || []).forEach((option, index) => {
+        html += `
+            <button
+                style="width:100%;margin:5px 0;text-align:left"
+                onclick="npcTalk(${index})"
+            >
+                💬 ${option.label}
+            </button>
+        `;
+    });
 
-  content.innerHTML = html;
-  document.getElementById("panel").classList.add("show");
+    html += `
+        <div class="panelActions">
+            <button onclick="closePanel()">離開對話</button>
+        </div>
+    `;
 
-  npcVoice();
+    p1ShowPanel("NPC 對話", html);
+    activePanel = true;
+
+    if (typeof npcVoice === "function") {
+        npcVoice();
+    }
 }
+
+
 
 function npcTalk(index) {
-  if (!currentNPC) return;
+    if (!currentNPC || !currentNPC.options) return;
 
-  const option = currentNPC.options[index];
+    const option = currentNPC.options[index];
 
-  if (!option) return;
+    if (!option) return;
 
-  showNPCDialogue(option.reply);
-  say("NPC：" + option.reply);
+    say("NPC：" + option.reply);
+
+    // 顯示 NPC 回覆及下一步選項
+    showNPCDialogue(option.reply);
 }
+
 
 // ==========================================
 // NPC 動森風格語音效果
@@ -2732,10 +2747,20 @@ function sleepDay() {
 // 關閉面板
 // ==========================================
 
+
 function closePanel() {
-  activePanel = false;
-  document.getElementById("panel").classList.remove("show");
+    activePanel = false;
+
+    const panel = document.getElementById("panel");
+
+    if (panel) {
+        panel.classList.remove("show", "active");
+        panel.style.display = "none";
+    }
+
+    currentNPC = null;
 }
+
 
 // ==========================================
 // 操作說明
